@@ -62,7 +62,7 @@ Then set these **environment variables** (Settings → Environment variables, fo
 | Variable         | Value                                                        |
 |------------------|--------------------------------------------------------------|
 | `DATABASE_URL`   | your Neon connection string                                  |
-| `ADMIN_PASSCODE` | a passcode for the Admin panel + moderation API              |
+| `ADMIN_PASSCODE` | the passcode you set on your first Admin visit (moderation API) |
 
 Redeploy after adding variables. The frontend calls `GET/POST /api/wishes`
 (Cloudflare Pages Functions in [`functions/`](functions/), powered by
@@ -79,8 +79,9 @@ npm run build && npm run dev:cf  # serves dist + Functions on http://localhost:8
 
 - Footer → **Preview 2027** (or open `?preview=2027`) — shows the first-visit-after-New-Year
   closed jar with *Open the Jar*.
-- **Admin → Keeper of the Jar** (footer → Admin, passcode `light2026` locally or your
-  `ADMIN_PASSCODE` in production) → *Replay the midnight opening* plays the full cinematic
+- **Admin → Keeper of the Jar** (footer → Admin; on your first visit it asks you to set a passcode —
+  use that same passcode as `ADMIN_PASSCODE` on Cloudflare so moderation
+  updates Neon too) → *Replay the midnight opening* plays the full cinematic
   lid-open burst on demand; *Back to live date* returns to the real PHT clock.
 - Moderation: hide/show/delete wishes (held spam is quarantined for review), export/import
   CSV + JSON, and check the live Neon connection status.

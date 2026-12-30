@@ -17,7 +17,6 @@ const TARGET_UTC = Date.UTC(2027, 0, 1, 0, 0, 0) - 8 * 3600 * 1000
 const LS_OPENED = 'ajar_opened_2027'
 const LS_FORCE = 'ajar_force_2027'
 const LS_SOUND = 'ajar_sound_v1'
-const ADMIN_PASSCODE = 'light2026' // mirror of the ADMIN_PASSCODE env var on Cloudflare
 
 /* ------------------------------ date state ------------------------------ */
 
@@ -733,26 +732,58 @@ if (soundOn) {
   window.addEventListener('pointerdown', kick)
 }
 
-/* ------------------------------ admin ------------------------------ */
+/* ------------------------------ admin (simple) ------------------------------ */
+/* First visit: set a passcode. After that, just unlock. The passcode  */
+/* is kept on this device as a tiny hash; the same passcode can be     */
+/* mirrored in Cloudflare's ADMIN_PASSCODE so moderation updates Neon. */
 
-const passModal = $('passModal')
+const LS_ADMIN_PIN = 'ajar_admin_pin'
+let gateMode = 'setup' // 'setup' | 'unlock' | 'change'
 
-function isUnlocked() { return sessionStorage.getItem('ajar_admin_pass') === ADMIN_PASSCODE }
+function hashPin(pin) {
+  let h = 5381
+  for (let i = 0; i < pin.length; i++) h = ((h << 5) + h + pin.charCodeAt(i)) >>> 0
+  return 'h' + h.toString(36)
+}
+function storedPinHash() { try { return localStorage.getItem(LS_ADMIN_PIN) || '' } catch { return '' } }
+function isUnlocked() { return sessionStorage.getItem('ajar_admin_unlocked') === '1' }
 
-function openAdmin() {
-  if (isUnlocked()) { showAdmin() }
-  else {
-    $('passError').textContent = ''
-    passModal.classList.remove('hidden')
-    setTimeout(() => $('passInput').focus({ preventScroll: true }), 60)
+function setGateMode(mode) {
+  gateMode = mode
+  const title = $('gateTitle'), sub = $('gateSub'), btn = $('gateBtn'), forgot = $('gateForgot')
+  if (mode === 'unlock') {
+    title.textContent = 'Welcome back, keeper'
+    sub.textContent = 'Enter your passcode to open the jar\u2019s little ledger.'
+    btn.textContent = 'Unlock'
+    forgot.classList.remove('hidden')
+  } else if (mode === 'change') {
+    title.textContent = 'Set a new passcode'
+    sub.textContent = 'Choose something short you\u2019ll remember.'
+    btn.textContent = 'Save new passcode'
+    forgot.classList.add('hidden')
+  } else {
+    title.textContent = 'First time here? Set a passcode'
+    sub.textContent = 'Pick a short passcode to keep the jar. You\u2019ll use it to come back in.'
+    btn.textContent = 'Set passcode & enter'
+    forgot.classList.add('hidden')
   }
+  $('gateError').textContent = ''
+  $('gateInput').value = ''
 }
 
 function showAdmin() {
-  passModal.classList.add('hidden')
   adminView.classList.remove('hidden')
-  renderAdmin()
   document.body.style.overflow = 'hidden'
+  if (isUnlocked()) {
+    $('adminGate').classList.add('hidden')
+    $('adminMain').classList.remove('hidden')
+    renderAdmin()
+  } else {
+    $('adminMain').classList.add('hidden')
+    $('adminGate').classList.remove('hidden')
+    setGateMode(storedPinHash() ? 'unlock' : 'setup')
+    setTimeout(() => $('gateInput').focus({ preventScroll: true }), 60)
+  }
 }
 
 function closeAdmin() {
@@ -760,29 +791,58 @@ function closeAdmin() {
   document.body.style.overflow = ''
 }
 
-$('adminBtn').addEventListener('click', openAdmin)
-$('adminClose').addEventListener('click', closeAdmin)
-$('passClose').addEventListener('click', () => passModal.classList.add('hidden'))
-passModal.addEventListener('click', (e) => { if (e.target === passModal) passModal.classList.add('hidden') })
+function unlockWith(pin) {
+  sessionStorage.setItem('ajar_admin_unlocked', '1')
+  sessionStorage.setItem('ajar_admin_pass', pin) // sent to the API when ADMIN_PASSCODE matches
+}
 
-$('passForm').addEventListener('submit', (e) => {
+$('adminBtn').addEventListener('click', showAdmin)
+$('adminClose').addEventListener('click', closeAdmin)
+adminView.addEventListener('click', (e) => { if (e.target === adminView) closeAdmin() })
+
+$('gateForm').addEventListener('submit', (e) => {
   e.preventDefault()
-  const val = $('passInput').value
-  if (val === ADMIN_PASSCODE) {
-    sessionStorage.setItem('ajar_admin_pass', val)
-    $('passInput').value = ''
-    showAdmin()
-  } else {
-    $('passError').textContent = 'That key does not fit this jar.'
+  const pin = $('gateInput').value.trim()
+  const err = $('gateError')
+  if (gateMode === 'unlock') {
+    if (hashPin(pin) === storedPinHash()) {
+      unlockWith(pin)
+      showAdmin()
+      toast('Welcome back, keeper of the jar.')
+    } else {
+      err.textContent = 'That passcode doesn\u2019t match.'
+    }
+    return
   }
+  if (pin.length < 4) {
+    err.textContent = 'Make it at least 4 characters \u2014 something you\u2019ll remember.'
+    return
+  }
+  localStorage.setItem(LS_ADMIN_PIN, hashPin(pin))
+  unlockWith(pin)
+  const wasChange = gateMode === 'change'
+  showAdmin()
+  toast(wasChange ? 'Passcode updated.' : 'Passcode set \u2014 welcome, keeper of the jar.')
+})
+
+$('gateForgot').addEventListener('click', () => {
+  localStorage.removeItem(LS_ADMIN_PIN)
+  sessionStorage.removeItem('ajar_admin_unlocked')
+  setGateMode('setup')
+  $('gateError').textContent = 'No worries. Set a fresh passcode below.'
+})
+
+$('changePinBtn')?.addEventListener('click', () => {
+  $('adminMain').classList.add('hidden')
+  $('adminGate').classList.remove('hidden')
+  setGateMode('change')
+  setTimeout(() => $('gateInput').focus({ preventScroll: true }), 60)
 })
 
 function dbStatusText() {
-  if (store.dbMode === 'connected') {
-    return 'Connected — wishes live in Neon and are shared with every visitor through Cloudflare Pages Functions.'
-  }
-  if (store.dbMode === 'checking') return 'Checking the Neon connection…'
-  return 'Local-only mode — DATABASE_URL is not configured on this deployment (or you are running the Vite dev server). Wishes persist in this browser. See README.md to connect Neon + Cloudflare Pages.'
+  if (store.dbMode === 'connected') return 'Connected to Neon \u2014 wishes are shared with every visitor.'
+  if (store.dbMode === 'checking') return 'Checking the database\u2026'
+  return 'Not connected yet \u2014 wishes live only in this browser. (Connect Neon on Cloudflare Pages to share the jar; see README.)'
 }
 
 function renderAdmin() {
@@ -796,9 +856,8 @@ function renderAdmin() {
   $('adminStats').innerHTML = `
     <span class="stat-chip"><strong>${counts.total}</strong> total</span>
     <span class="stat-chip"><strong>${counts.visible}</strong> glowing</span>
-    <span class="stat-chip"><strong>${counts.held}</strong> held for review</span>
-    <span class="stat-chip"><strong>${counts.hidden}</strong> hidden</span>
-    <span class="stat-chip">database: <strong>${store.dbMode === 'connected' ? 'Neon' : store.dbMode}</strong></span>`
+    <span class="stat-chip"><strong>${counts.held}</strong> held</span>
+    <span class="stat-chip"><strong>${counts.hidden}</strong> hidden</span>`
   $('dbStatus').textContent = dbStatusText()
 
   const items = [...all].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
@@ -806,7 +865,7 @@ function renderAdmin() {
     <div class="admin-item">
       <div class="admin-item-main">
         <p class="admin-item-wish">${escapeHtml(w.wish)}</p>
-        <p class="admin-item-meta">— ${escapeHtml(w.name)} · ${escapeHtml(formatDate(w.createdAt))} · ${escapeHtml(w.source)} · ${escapeHtml(w.id.slice(0, 10))}</p>
+        <p class="admin-item-meta">\u2014 ${escapeHtml(w.name)} \u00b7 ${escapeHtml(formatDate(w.createdAt))} \u00b7 ${escapeHtml(w.source)}</p>
       </div>
       <div class="admin-item-actions">
         <span class="status-chip status-${w.status}">${w.status}</span>
@@ -830,32 +889,17 @@ function renderAdmin() {
 }
 
 $('dbSyncBtn').addEventListener('click', async () => {
-  toast('Gathering wishes from Neon…')
+  toast('Gathering wishes from Neon\u2026')
   const ok = await store.syncFromApi()
   renderAdmin()
-  toast(ok ? 'Synced with Neon — the jar is up to date.' : 'Neon is not reachable yet — still in local-only mode.')
+  toast(ok ? 'Synced \u2014 the jar is up to date.' : 'Neon is not reachable yet \u2014 still local-only.')
 })
 
-function download(filename, content, type) {
-  const url = URL.createObjectURL(new Blob([content], { type }))
+$('exportCsvBtn').addEventListener('click', () => {
+  const url = URL.createObjectURL(new Blob([store.toCSV()], { type: 'text/csv' }))
   const a = document.createElement('a')
-  a.href = url; a.download = filename; a.click()
+  a.href = url; a.download = 'jar-wishes.csv'; a.click()
   setTimeout(() => URL.revokeObjectURL(url), 800)
-}
-$('exportCsvBtn').addEventListener('click', () => download('jar-wishes.csv', store.toCSV(), 'text/csv'))
-$('exportJsonBtn').addEventListener('click', () => download('jar-wishes.json', JSON.stringify(store.all(), null, 2), 'application/json'))
-$('importFile').addEventListener('change', async (e) => {
-  const file = e.target.files[0]
-  if (!file) return
-  try {
-    const data = JSON.parse(await file.text())
-    const list = Array.isArray(data) ? data : data.wishes
-    const n = store.importList(list)
-    toast(n ? `Imported ${n} wish${n === 1 ? '' : 'es'} into the jar.` : 'No new wishes found in that file.')
-  } catch {
-    toast('That file could not be read as JSON.')
-  }
-  e.target.value = ''
 })
 
 /* preview + demo controls */
@@ -900,8 +944,7 @@ $('exploreBtn').addEventListener('click', () => {
 
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return
-  if (!passModal.classList.contains('hidden')) passModal.classList.add('hidden')
-  else if (!readerModal.classList.contains('hidden')) closeReader()
+  if (!readerModal.classList.contains('hidden')) closeReader()
   else if (!wishModal.classList.contains('hidden')) closeWishModal()
   else if (popWishId) closeWishPop()
   else if (!adminView.classList.contains('hidden')) closeAdmin()

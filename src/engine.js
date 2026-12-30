@@ -299,7 +299,7 @@ export class JarEngine {
     const mid1 = { x: from.x + (mouth.x - from.x) * 0.25, y: from.y - rand(90, 170) }
     const mid2 = { x: mouth.x + rand(-40, 40), y: mouth.y - rand(30, 80) }
     this.entering = {
-      wishId, t0: performance.now(), dur: this.reduced ? 700 : 2100,
+      wishId, t0: performance.now(), dur: this.reduced ? 700 : 2400,
       p0: from, p1: mid1, p2: mid2, p3: target, onArrive,
       phase: rand(0, TAU),
       color: colorHex || null,
@@ -473,8 +473,8 @@ export class JarEngine {
       f.vx += Math.sin(t * 0.0009 + f.seed) * 6 * dt
       f.vy += Math.cos(t * 0.0011 + f.seed * 1.3) * 6 * dt
       const sp = Math.hypot(f.vx, f.vy) || 1
-      f.vx += ((f.vx / sp) * f.speed - f.vx) * 0.4 * dt
-      f.vy += ((f.vy / sp) * f.speed - f.vy) * 0.4 * dt
+      f.vx += ((f.vx / sp) * f.speed - f.vx) * 0.3 * dt
+      f.vy += ((f.vy / sp) * f.speed - f.vy) * 0.3 * dt
       f.x += f.vx * dt; f.y += f.vy * dt
       if (f.x < 20) f.vx += 22 * dt; if (f.x > this.W - 20) f.vx -= 22 * dt
       if (f.y < 20) f.vy += 22 * dt; if (f.y > this.H - 20) f.vy -= 22 * dt
@@ -488,7 +488,7 @@ export class JarEngine {
       const e = this.entering
       const raw = (performance.now() - e.t0) / e.dur
       const k = Math.min(1, raw)
-      const ease = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2
+      const ease = k * k * k * (k * (k * 6 - 15) + 10) // smootherstep: gentle at both ends
       const pos = this._bezier(e, ease)
       if (Math.random() < 0.65) {
         const r = Math.random()
@@ -571,8 +571,8 @@ export class JarEngine {
 
       // ease toward this firefly's cruising speed
       const sp = Math.hypot(f.vx, f.vy) || 1
-      f.vx += ((f.vx / sp) * f.speed - f.vx) * 0.55 * dt
-      f.vy += ((f.vy / sp) * f.speed - f.vy) * 0.55 * dt
+      f.vx += ((f.vx / sp) * f.speed - f.vx) * 0.35 * dt
+      f.vy += ((f.vy / sp) * f.speed - f.vy) * 0.35 * dt
 
       f.x += f.vx * dt
       f.y += f.vy * dt

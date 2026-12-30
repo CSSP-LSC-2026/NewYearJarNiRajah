@@ -176,6 +176,7 @@
     <!-- ============ FOOTER ============ -->
     <footer class="site-footer">
       <p class="footer-line">Made of little hopes, carried by little lights.</p>
+      <p class="footer-from">From CSSP LSC 2026</p>
       <div class="footer-actions">
         <button id="soundToggle" class="footer-btn" type="button" aria-pressed="false" title="Toggle ambient sound">
           <span class="sound-dot" aria-hidden="true"></span><span id="soundLabel">Sound off</span>
@@ -254,70 +255,57 @@
       <p class="midnight-line line-3">Happy New Year &mdash; 2027</p>
     </div>
 
-    <!-- ============ ADMIN ============ -->
+    <!-- ============ ADMIN (simple) ============ -->
     <section id="adminView" class="admin hidden" aria-label="Jar administration">
-      <div class="admin-inner">
+      <div class="admin-sheet">
         <div class="admin-head">
-          <div>
-            <h2 class="admin-title">Keeper of the Jar</h2>
-            <p class="admin-sub">Moderate wishes, connect the shared Google Sheet, and preview the New Year.</p>
-          </div>
+          <h2 class="admin-title">Keeper of the Jar</h2>
           <button id="adminClose" class="btn-ghost small" type="button">Close</button>
         </div>
 
-        <div class="admin-stats" id="adminStats"></div>
-
-        <div class="admin-panel">
-          <h3>Shared database &mdash; Neon + Cloudflare Pages</h3>
-          <p class="admin-note">
-            Wishes are stored instantly in this browser, and — once deployed — shared by every visitor
-            through Neon (Postgres) behind Cloudflare Pages Functions (<code>/api/wishes</code>).
-            Set the <code>DATABASE_URL</code> environment variable on Cloudflare Pages to your Neon
-            connection string (see <code>db/schema.sql</code>), then redeploy. Until then the jar
-            runs in local-only mode and says so below.
-          </p>
-          <div class="admin-row wrap">
-            <button id="dbSyncBtn" class="btn-ghost small" type="button">Sync with Neon now</button>
-          </div>
-          <p id="dbStatus" class="admin-note"></p>
+        <!-- first visit: set a passcode. after that: just unlock -->
+        <div id="adminGate" class="admin-gate">
+          <h3 id="gateTitle" class="gate-title">First time here? Set a passcode</h3>
+          <p id="gateSub" class="gate-sub">Pick a short passcode to keep the jar. You&rsquo;ll use it to come back in.</p>
+          <form id="gateForm">
+            <div class="field-wrap">
+              <input id="gateInput" type="password" autocomplete="current-password" placeholder="Passcode" />
+            </div>
+            <p id="gateError" class="form-error" role="alert"></p>
+            <button id="gateBtn" class="btn-primary wide" type="submit">Set passcode &amp; enter</button>
+          </form>
+          <button id="gateForgot" class="gate-forgot hidden" type="button">Forgot it? Set a new one</button>
         </div>
 
-        <div class="admin-panel">
-          <h3>Preview the New Year</h3>
-          <p class="admin-note">The real jar opens on January 1, 2027 (Philippine Time). These controls let you rehearse that moment today.</p>
-          <div class="admin-row wrap">
+        <!-- the keeper desk -->
+        <div id="adminMain" class="admin-main hidden">
+          <div class="admin-stats" id="adminStats"></div>
+
+          <div class="admin-line">
+            <p id="dbStatus" class="admin-note"></p>
+            <button id="dbSyncBtn" class="btn-ghost small" type="button">Sync now</button>
+          </div>
+          <p class="admin-tip">Tip: use this same passcode as <code>ADMIN_PASSCODE</code> in Cloudflare Pages, and moderating here updates Neon too.</p>
+
+          <h3 class="admin-h">New Year preview</h3>
+          <div class="admin-row">
             <button id="adminPreviewBtn" class="btn-ghost small" type="button">Preview Jan 1, 2027</button>
-            <button id="adminReplayBtn" class="btn-ghost small" type="button">Replay the midnight opening</button>
-            <button id="adminLiveBtn" class="btn-ghost small" type="button">Back to live date</button>
-            <button id="adminForgetBtn" class="btn-ghost small" type="button">Forget my jar-opening</button>
+            <button id="adminReplayBtn" class="btn-ghost small" type="button">Replay the opening</button>
+            <button id="adminLiveBtn" class="btn-ghost small" type="button">Live date</button>
+            <button id="adminForgetBtn" class="btn-ghost small" type="button">Forget my opening</button>
           </div>
-        </div>
 
-        <div class="admin-panel">
-          <h3>Wishes</h3>
-          <div class="admin-row wrap">
+          <h3 class="admin-h">Wishes
             <button id="exportCsvBtn" class="btn-ghost small" type="button">Export CSV</button>
-            <button id="exportJsonBtn" class="btn-ghost small" type="button">Export JSON</button>
-            <label class="btn-ghost small file-label">Import JSON<input id="importFile" type="file" accept="application/json,.json" hidden /></label>
-          </div>
+          </h3>
           <div id="adminList" class="admin-list"></div>
+
+          <div class="admin-foot">
+            <button id="changePinBtn" class="mini-btn" type="button">Change passcode</button>
+          </div>
         </div>
       </div>
     </section>
-
-    <!-- passcode gate -->
-    <div id="passModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Admin passcode">
-      <div class="modal-card pass-card">
-        <button id="passClose" class="pop-close" type="button" aria-label="Close">&times;</button>
-        <h3 class="modal-title small">Keeper&rsquo;s passcode</h3>
-        <p class="modal-sub">On Cloudflare Pages this is the <code>ADMIN_PASSCODE</code> environment variable (also checked by the API). Local demo passcode: <code>light2026</code>.</p>
-        <form id="passForm">
-          <div class="field-wrap"><input id="passInput" type="password" autocomplete="current-password" placeholder="Passcode" /></div>
-          <p id="passError" class="form-error" role="alert"></p>
-          <button class="btn-primary wide" type="submit">Enter</button>
-        </form>
-      </div>
-    </div>
 
     <div id="toast" class="toast hidden" role="status"></div>
 
