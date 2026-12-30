@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#05060f" />
+    <meta name="description" content="A Jar Full of Wishes — an interactive digital wishing jar. Leave a glowing firefly carrying your wish for 2026." />
+    <title>A Jar Full of Wishes</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&family=Outfit:wght@300;400;500;600&family=Caveat:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <!-- Night sky: stars, dust and free-flying fireflies -->
+    <canvas id="skyCanvas" aria-hidden="true"></canvas>
+    <div class="room-glow" aria-hidden="true"></div>
+    <div class="vignette" aria-hidden="true"></div>
+
+    <!-- ============ COUNTDOWN (before the New Year) ============ -->
+    <header id="countdownBlock" class="countdown-block">
+      <div class="countdown" role="timer" aria-label="Countdown to January 1, 2027, Philippine Time">
+        <div class="cd-unit"><span id="cdDays" class="cd-num">00</span><span class="cd-label">Days</span></div>
+        <span class="cd-sep">:</span>
+        <div class="cd-unit"><span id="cdHours" class="cd-num">00</span><span class="cd-label">Hours</span></div>
+        <span class="cd-sep">:</span>
+        <div class="cd-unit"><span id="cdMins" class="cd-num">00</span><span class="cd-label">Minutes</span></div>
+        <span class="cd-sep">:</span>
+        <div class="cd-unit"><span id="cdSecs" class="cd-num">00</span><span class="cd-label">Seconds</span></div>
+      </div>
+      <p class="countdown-caption">Every little light carries a hope. How many will we gather before the year ends?</p>
+      <p class="countdown-sub">until January 1, 2027 &middot; Philippine Time (UTC+8)</p>
+    </header>
+
+    <!-- ============ JAR STAGE ============ -->
+    <main id="stageView" class="stage">
+      <h1 id="heroTitle" class="hero-title">A Little Light for the Year Ahead.</h1>
+      <p id="heroSub" class="hero-sub">Each firefly inside carries a wish someone wished for 2026.<br />Tap one to read it.</p>
+
+      <div id="jarWrap" class="jar-wrap" aria-label="The wishing jar. Click a firefly inside to read its wish.">
+        <div class="jar-halo" aria-hidden="true"></div>
+        <div class="jar-float">
+          <svg id="jarSvg" viewBox="0 0 420 560" role="img" aria-label="A glass jar filled with glowing fireflies">
+            <defs>
+              <linearGradient id="glassGrad" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0" stop-color="#ffffff" stop-opacity="0.16" />
+                <stop offset="0.18" stop-color="#cfe4ff" stop-opacity="0.05" />
+                <stop offset="0.5" stop-color="#ffffff" stop-opacity="0.02" />
+                <stop offset="0.82" stop-color="#b7a6ff" stop-opacity="0.06" />
+                <stop offset="1" stop-color="#ffffff" stop-opacity="0.18" />
+              </linearGradient>
+              <radialGradient id="innerGlow" cx="0.5" cy="0.55" r="0.65">
+                <stop offset="0" stop-color="#ffd97a" stop-opacity="0.55" />
+                <stop offset="0.45" stop-color="#ffb84d" stop-opacity="0.22" />
+                <stop offset="1" stop-color="#ffb84d" stop-opacity="0" />
+              </radialGradient>
+              <linearGradient id="lidGrad" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0" stop-color="#6e5327" />
+                <stop offset="0.25" stop-color="#caa15c" />
+                <stop offset="0.5" stop-color="#e8cf96" />
+                <stop offset="0.75" stop-color="#b28b47" />
+                <stop offset="1" stop-color="#5f4722" />
+              </linearGradient>
+              <linearGradient id="lidTop" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#f2e2b8" />
+                <stop offset="1" stop-color="#a37f42" />
+              </linearGradient>
+              <linearGradient id="glassEdge" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#ffffff" stop-opacity="0.55" />
+                <stop offset="0.4" stop-color="#ffffff" stop-opacity="0.12" />
+                <stop offset="1" stop-color="#ffffff" stop-opacity="0.4" />
+              </linearGradient>
+              <filter id="softBlur" x="-40%" y="-40%" width="180%" height="180%">
+                <feGaussianBlur stdDeviation="7" />
+              </filter>
+              <filter id="softBlur2" x="-40%" y="-40%" width="180%" height="180%">
+                <feGaussianBlur stdDeviation="3" />
+              </filter>
+              <clipPath id="lidClip">
+                <path d="M116,96 L116,66 Q116,36 152,34 L268,34 Q304,36 304,66 L304,96 Z" />
+              </clipPath>
+            </defs>
+
+            <!-- warm inner glow from the fireflies -->
+            <ellipse id="jarInnerGlow" cx="210" cy="330" rx="125" ry="175" fill="url(#innerGlow)" opacity="0.75" />
+
+            <!-- jar body -->
+            <path
+              d="M130,116 L130,142 C130,182 86,202 86,264 L86,450 Q86,506 142,506 L278,506 Q334,506 334,450 L334,264 C334,202 290,182 290,142 L290,116 Z"
+              fill="url(#glassGrad)"
+              stroke="url(#glassEdge)"
+              stroke-width="3"
+            />
+            <!-- thick glass base -->
+            <path d="M98,468 Q210,492 322,468 L322,452 Q322,496 278,496 L142,496 Q98,496 98,452 Z" fill="#ffffff" opacity="0.07" />
+            <path d="M104,478 Q210,498 316,478" fill="none" stroke="#ffffff" stroke-opacity="0.22" stroke-width="2" />
+            <!-- neck threads -->
+            <path d="M128,124 L292,124" stroke="#ffffff" stroke-opacity="0.35" stroke-width="2.5" />
+            <path d="M128,136 L292,136" stroke="#ffffff" stroke-opacity="0.18" stroke-width="2" />
+
+            <!-- glass reflections -->
+            <path d="M112,205 C104,280 104,360 112,430" fill="none" stroke="#ffffff" stroke-opacity="0.5" stroke-width="11" stroke-linecap="round" filter="url(#softBlur)" />
+            <path d="M308,220 C314,290 314,350 308,415" fill="none" stroke="#cdbdff" stroke-opacity="0.32" stroke-width="7" stroke-linecap="round" filter="url(#softBlur)" />
+            <ellipse cx="128" cy="196" rx="7" ry="16" fill="#ffffff" opacity="0.5" filter="url(#softBlur2)" transform="rotate(14 128 196)" />
+            <path d="M300,168 C318,210 322,250 320,290" fill="none" stroke="#ffffff" stroke-opacity="0.28" stroke-width="4" stroke-linecap="round" filter="url(#softBlur2)" />
+
+            <!-- lid -->
+            <g id="lidGroup">
+              <path d="M116,96 L116,66 Q116,36 152,34 L268,34 Q304,36 304,66 L304,96 Z" fill="url(#lidGrad)" />
+              <g clip-path="url(#lidClip)" opacity="0.5">
+                <g fill="#3d2c10">
+                  <rect x="132" width="4" height="70" y="30" /><rect x="152" width="4" height="70" y="30" /><rect x="172" width="4" height="70" y="30" /><rect x="192" width="4" height="70" y="30" /><rect x="212" width="4" height="70" y="30" /><rect x="232" width="4" height="70" y="30" /><rect x="252" width="4" height="70" y="30" /><rect x="272" width="4" height="70" y="30" /><rect x="292" width="4" height="70" y="30" />
+                </g>
+                <rect x="136" y="30" width="26" height="70" fill="#ffffff" opacity="0.28" filter="url(#softBlur2)" />
+              </g>
+              <path d="M116,66 Q116,36 152,34 L268,34 Q304,36 304,66 L304,74 L116,74 Z" fill="url(#lidTop)" opacity="0.85" />
+              <rect x="110" y="94" width="200" height="13" rx="5" fill="#8a6a35" />
+              <rect x="110" y="94" width="200" height="5" rx="2.5" fill="#e5cd93" opacity="0.8" />
+              <ellipse cx="168" cy="48" rx="34" ry="7" fill="#ffffff" opacity="0.35" filter="url(#softBlur2)" />
+            </g>
+
+            <!-- brief glass shimmer sweep on click -->
+            <rect id="shimmerRect" x="60" y="110" width="36" height="400" fill="#ffffff" opacity="0" transform="skewX(-12)" filter="url(#softBlur)" />
+          </svg>
+          <canvas id="jarCanvas" aria-hidden="true"></canvas>
+          <div id="rippleEl" class="ripple" aria-hidden="true"></div>
+        </div>
+        <div class="jar-shadow" aria-hidden="true"></div>
+      </div>
+
+      <div id="flyLabel" class="fly-label" aria-hidden="true"></div>
+
+      <p id="countLabel" class="count-label" aria-live="polite"></p>
+
+      <div class="cta-row">
+        <button id="releaseBtn" class="btn-primary" type="button">
+          <span class="btn-sparkle" aria-hidden="true">&#10038;</span> Release a Wish
+        </button>
+        <button id="openJarBtn" class="btn-primary hidden" type="button">
+          <span class="btn-sparkle" aria-hidden="true">&#10038;</span> Open the Jar
+        </button>
+        <button id="exploreBtn" class="btn-ghost hidden" type="button">Explore All Wishes</button>
+      </div>
+      <p id="stageHint" class="stage-hint">Tap a firefly to read the wish it carries</p>
+    </main>
+
+    <!-- floating wish card (opened from a firefly) -->
+    <div id="wishPop" class="wish-pop hidden" role="dialog" aria-label="A wish from the jar">
+      <button id="wishPopClose" class="pop-close" type="button" aria-label="Close wish">&times;</button>
+      <p id="wishPopText" class="wish-pop-text"></p>
+      <p class="wish-pop-name">&mdash; <span id="wishPopName"></span></p>
+      <p id="wishPopDate" class="wish-pop-date"></p>
+    </div>
+
+    <!-- ============ COLLECTION (after the New Year) ============ -->
+    <section id="collectionView" class="collection hidden" aria-label="All wishes collected in 2026">
+      <button id="backToJarBtn" class="btn-ghost small" type="button">&larr; Return to the Jar</button>
+      <h2 class="collection-title">All the Little Things We Hoped For.</h2>
+      <p id="collectionCount" class="collection-count"></p>
+      <p class="collection-sub">Every note below was carried into the jar by a firefly during 2026. Tap one to hold it closer.</p>
+      <div class="collection-tools">
+        <input id="wishSearch" type="search" placeholder="Search a name, or a hope&hellip;" aria-label="Search wishes" />
+        <button id="shuffleBtn" class="btn-ghost small" type="button">Scatter them again</button>
+      </div>
+      <div id="wishGrid" class="wish-grid"></div>
+      <p id="collectionEmpty" class="collection-empty hidden">No wishes match that search &mdash; try another word.</p>
+    </section>
+
+    <!-- ============ FOOTER ============ -->
+    <footer class="site-footer">
+      <p class="footer-line">Made of little hopes, carried by little lights.</p>
+      <div class="footer-actions">
+        <button id="soundToggle" class="footer-btn" type="button" aria-pressed="false" title="Toggle ambient sound">
+          <span class="sound-dot" aria-hidden="true"></span><span id="soundLabel">Sound off</span>
+        </button>
+        <button id="preview2027Btn" class="footer-btn" type="button" title="Preview how the site changes on January 1, 2027">Preview 2027</button>
+        <button id="adminBtn" class="footer-btn" type="button">Admin</button>
+      </div>
+    </footer>
+
+    <!-- ============ RELEASE A WISH MODAL ============ -->
+    <div id="wishModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="wishModalTitle">
+      <div class="modal-card">
+        <button id="wishModalClose" class="pop-close" type="button" aria-label="Close">&times;</button>
+        <p class="modal-eyebrow">A Jar Full of Wishes</p>
+        <h3 id="wishModalTitle" class="modal-title">Leave a little light</h3>
+        <p class="modal-sub">Write a wish for 2026 and watch it become a firefly inside the jar.</p>
+        <form id="wishForm" novalidate>
+          <label class="field-label" for="nameInput">Your name, or a nickname</label>
+          <div class="field-wrap">
+            <input id="nameInput" type="text" maxlength="24" autocomplete="nickname" placeholder="e.g. Rajah" />
+            <span id="nameCount" class="char-count">0/24</span>
+          </div>
+          <label class="field-label" for="wishInput">Your wish for 2026</label>
+          <div class="field-wrap">
+            <textarea id="wishInput" rows="3" maxlength="140" placeholder="Something you hope for, quietly, this year&hellip;"></textarea>
+            <span id="wishCount" class="char-count">0/140</span>
+          </div>
+          <!-- honeypot: real visitors never see this -->
+          <div class="hp-field" aria-hidden="true">
+            <label>Leave this empty<input id="hpField" type="text" tabindex="-1" autocomplete="off" /></label>
+          </div>
+          <p id="formError" class="form-error" role="alert"></p>
+          <button id="submitWishBtn" class="btn-primary wide" type="submit">
+            <span class="btn-sparkle" aria-hidden="true">&#10038;</span> Release it into the jar
+          </button>
+          <p class="modal-fine">Your wish will glow in the jar for everyone to find. Please keep it kind.</p>
+        </form>
+      </div>
+    </div>
+
+    <!-- ============ WISH READER MODAL ============ -->
+    <div id="readerModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Reading a wish">
+      <div class="modal-card reader-card">
+        <button id="readerClose" class="pop-close" type="button" aria-label="Close">&times;</button>
+        <p class="modal-eyebrow">From the jar, 2026</p>
+        <p id="readerText" class="reader-text"></p>
+        <p class="reader-name">&mdash; <span id="readerName"></span></p>
+        <p id="readerDate" class="reader-date"></p>
+      </div>
+    </div>
+
+    <!-- ============ MIDNIGHT CEREMONY OVERLAY ============ -->
+    <div id="midnightOverlay" class="midnight-overlay hidden" aria-live="polite">
+      <p class="midnight-line line-1">And just like that,</p>
+      <p class="midnight-line line-2">a thousand little hopes found their way into another year.</p>
+      <p class="midnight-line line-3">Happy New Year &mdash; 2027</p>
+    </div>
+
+    <!-- ============ ADMIN ============ -->
+    <section id="adminView" class="admin hidden" aria-label="Jar administration">
+      <div class="admin-inner">
+        <div class="admin-head">
+          <div>
+            <h2 class="admin-title">Keeper of the Jar</h2>
+            <p class="admin-sub">Moderate wishes, connect the shared Google Sheet, and preview the New Year.</p>
+          </div>
+          <button id="adminClose" class="btn-ghost small" type="button">Close</button>
+        </div>
+
+        <div class="admin-stats" id="adminStats"></div>
+
+        <div class="admin-panel">
+          <h3>Shared database &mdash; Neon + Cloudflare Pages</h3>
+          <p class="admin-note">
+            Wishes are stored instantly in this browser, and — once deployed — shared by every visitor
+            through Neon (Postgres) behind Cloudflare Pages Functions (<code>/api/wishes</code>).
+            Set the <code>DATABASE_URL</code> environment variable on Cloudflare Pages to your Neon
+            connection string (see <code>db/schema.sql</code>), then redeploy. Until then the jar
+            runs in local-only mode and says so below.
+          </p>
+          <div class="admin-row wrap">
+            <button id="dbSyncBtn" class="btn-ghost small" type="button">Sync with Neon now</button>
+          </div>
+          <p id="dbStatus" class="admin-note"></p>
+        </div>
+
+        <div class="admin-panel">
+          <h3>Preview the New Year</h3>
+          <p class="admin-note">The real jar opens on January 1, 2027 (Philippine Time). These controls let you rehearse that moment today.</p>
+          <div class="admin-row wrap">
+            <button id="adminPreviewBtn" class="btn-ghost small" type="button">Preview Jan 1, 2027</button>
+            <button id="adminReplayBtn" class="btn-ghost small" type="button">Replay the midnight opening</button>
+            <button id="adminLiveBtn" class="btn-ghost small" type="button">Back to live date</button>
+            <button id="adminForgetBtn" class="btn-ghost small" type="button">Forget my jar-opening</button>
+          </div>
+        </div>
+
+        <div class="admin-panel">
+          <h3>Wishes</h3>
+          <div class="admin-row wrap">
+            <button id="exportCsvBtn" class="btn-ghost small" type="button">Export CSV</button>
+            <button id="exportJsonBtn" class="btn-ghost small" type="button">Export JSON</button>
+            <label class="btn-ghost small file-label">Import JSON<input id="importFile" type="file" accept="application/json,.json" hidden /></label>
+          </div>
+          <div id="adminList" class="admin-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- passcode gate -->
+    <div id="passModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Admin passcode">
+      <div class="modal-card pass-card">
+        <button id="passClose" class="pop-close" type="button" aria-label="Close">&times;</button>
+        <h3 class="modal-title small">Keeper&rsquo;s passcode</h3>
+        <p class="modal-sub">On Cloudflare Pages this is the <code>ADMIN_PASSCODE</code> environment variable (also checked by the API). Local demo passcode: <code>light2026</code>.</p>
+        <form id="passForm">
+          <div class="field-wrap"><input id="passInput" type="password" autocomplete="current-password" placeholder="Passcode" /></div>
+          <p id="passError" class="form-error" role="alert"></p>
+          <button class="btn-primary wide" type="submit">Enter</button>
+        </form>
+      </div>
+    </div>
+
+    <div id="toast" class="toast hidden" role="status"></div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
