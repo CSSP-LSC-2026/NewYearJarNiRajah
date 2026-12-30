@@ -458,6 +458,7 @@ function openWishPop(wishId, cx, cy) {
   wishPop.style.top = cy + 'px'
   wishPop.classList.toggle('below', cy < 230)
   wishPop.classList.remove('hidden')
+  engine.celebrateAt(cx, cy, 9)
   twinkle(false, true)
 }
 
@@ -494,6 +495,7 @@ jarWrap.addEventListener('pointermove', (e) => {
   engine.setPointer(e.clientX, e.clientY)
   if (e.pointerType === 'mouse' && stageMode !== 'post-opened') {
     hoverWishId = engine.pick(e.clientX, e.clientY)
+    engine.hoverId = hoverWishId
     jarFloat.style.cursor = hoverWishId ? 'pointer' : 'default'
   }
 })
@@ -501,7 +503,14 @@ jarWrap.addEventListener('pointermove', (e) => {
 jarWrap.addEventListener('pointerleave', () => {
   engine.clearPointer()
   hoverWishId = null
+  engine.hoverId = null
 })
+
+/* Your hand leaves a dusting of tiny stars wherever it wanders. */
+window.addEventListener('pointermove', (e) => {
+  if (e.target.closest?.('button, input, textarea, a, .wish-note, .modal-card, .admin, .wish-pop')) return
+  engine.trailAt(e.clientX, e.clientY)
+}, { passive: true })
 
 jarWrap.addEventListener('click', (e) => {
   if (stageMode === 'post-opened' || view !== 'stage') return
@@ -514,6 +523,10 @@ jarWrap.addEventListener('click', (e) => {
     doRipple(e.clientX, e.clientY)
     doShimmer()
     engine.scatterAt(e.clientX, e.clientY)
+    if (!jarSvg.classList.contains('lid-open')) {
+      jarSvg.classList.add('lid-wiggle')
+      setTimeout(() => jarSvg.classList.remove('lid-wiggle'), 650)
+    }
     twinkle(false, true)
   }
 })
