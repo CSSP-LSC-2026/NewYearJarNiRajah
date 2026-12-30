@@ -77,51 +77,13 @@ body.brighten .room-glow { opacity: 1; }
 
 body.brighten .vignette { opacity: 0.45; }
 
-/* a sleepy little moon keeping watch in the corner */
-.moon-deco {
-  position: fixed;
-  top: 16px;
-  right: 20px;
-  width: 56px;
-  height: 56px;
-  z-index: 1;
-  pointer-events: none;
-  filter: drop-shadow(0 0 14px rgba(255, 225, 165, 0.45));
-  transform-origin: 50% 50%;
-  animation: moonSway 7s ease-in-out infinite;
-}
-
-@keyframes moonSway {
-  0%, 100% { transform: rotate(-4deg) translateY(0); }
-  50% { transform: rotate(3deg) translateY(4px); }
-}
-
-/* tiny floating sparkles & a heart around the title */
-.sparkle-deco {
-  position: absolute;
-  z-index: 1;
-  pointer-events: none;
-  color: #ffd98a;
-  text-shadow: 0 0 10px rgba(255, 210, 120, 0.7);
-  animation: floatSparkle 4.5s ease-in-out infinite;
-}
-
-.sparkle-deco.sd-1 { top: 6px; left: 14%; font-size: 1rem; }
-.sparkle-deco.sd-2 { top: 34px; right: 16%; font-size: 0.8rem; animation-delay: 1.4s; animation-duration: 5.2s; }
-.sparkle-deco.sd-3 { top: 74px; left: 24%; font-size: 0.9rem; color: #ffb7c9; text-shadow: 0 0 10px rgba(255, 183, 201, 0.7); animation-delay: 2.2s; animation-duration: 5.8s; }
-
-@keyframes floatSparkle {
-  0%, 100% { transform: translateY(0) rotate(0deg); opacity: 0.55; }
-  50% { transform: translateY(-9px) rotate(24deg); opacity: 1; }
-}
-
 /* ----------------------------- countdown ----------------------------- */
 
 .countdown-block {
   position: relative;
   z-index: 3;
   text-align: center;
-  padding: calc(14px + env(safe-area-inset-top)) 16px 4px;
+  padding: calc(22px + env(safe-area-inset-top)) 16px 8px;
   transition: opacity 1.2s ease, transform 1.2s ease;
 }
 
@@ -162,7 +124,7 @@ body.brighten .vignette { opacity: 0.45; }
 }
 
 .countdown-caption {
-  margin-top: 10px;
+  margin-top: 16px;
   font-family: var(--serif);
   font-style: italic;
   font-size: clamp(1rem, 3.4vw, 1.22rem);
@@ -171,7 +133,7 @@ body.brighten .vignette { opacity: 0.45; }
 }
 
 .countdown-sub {
-  margin-top: 3px;
+  margin-top: 6px;
   font-size: 0.62rem;
   letter-spacing: 0.26em;
   text-transform: uppercase;
@@ -187,7 +149,7 @@ body.brighten .vignette { opacity: 0.45; }
   flex-direction: column;
   align-items: center;
   text-align: center;
-  padding: clamp(10px, 3vh, 28px) 16px 8px;
+  padding: clamp(20px, 4vh, 38px) 16px 8px;
 }
 
 .hero-title {
@@ -202,7 +164,7 @@ body.brighten .vignette { opacity: 0.45; }
 }
 
 .hero-sub {
-  margin-top: 8px;
+  margin-top: 14px;
   font-weight: 300;
   font-size: clamp(0.88rem, 2.6vw, 1rem);
   line-height: 1.55;
@@ -221,7 +183,7 @@ body.brighten .vignette { opacity: 0.45; }
 .jar-wrap {
   position: relative;
   width: min(82vw, 375px, 52dvh);
-  margin-top: clamp(6px, 2vh, 18px);
+  margin-top: clamp(16px, 3.5vh, 30px);
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
@@ -348,7 +310,7 @@ body.brighten .jar-halo { animation-duration: 2.6s; }
 /* --------------------------- counter + CTA --------------------------- */
 
 .count-label {
-  margin-top: clamp(16px, 3vh, 26px);
+  margin-top: clamp(20px, 4vh, 32px);
   font-family: var(--serif);
   font-style: italic;
   font-size: 1.12rem;
@@ -437,7 +399,7 @@ body.brighten .jar-halo { animation-duration: 2.6s; }
 .wish-pop {
   position: fixed;
   z-index: 8;
-  width: min(270px, 84vw);
+  width: min(300px, 86vw);
   padding: 18px 20px 14px;
   border-radius: 16px;
   background: linear-gradient(160deg, rgba(34, 30, 58, 0.88), rgba(14, 14, 30, 0.92));
@@ -612,6 +574,91 @@ body.brighten .jar-halo { animation-duration: 2.6s; }
   letter-spacing: 0.08em;
   color: var(--muted-2);
   pointer-events: none;
+}
+
+/* firefly color picker */
+.color-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 2px 0;
+}
+
+.swatch {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.28);
+  background: var(--c, #ffd166);
+  box-shadow: 0 0 12px var(--c, rgba(255, 209, 102, 0.55)), inset 0 -3px 7px rgba(0, 0, 0, 0.18);
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  overflow: hidden;
+}
+
+.swatch:hover { transform: scale(1.14); }
+
+.swatch.selected {
+  transform: scale(1.1);
+  box-shadow: 0 0 0 2px #14102c, 0 0 0 4px #ffe9bb, 0 0 16px var(--c, rgba(255, 209, 102, 0.7));
+}
+
+.swatch.custom {
+  display: inline-block;
+  background: conic-gradient(#ff9770, #ffd166, #a7e8bd, #a5d8ff, #cdb4f6, #ffafcc, #ff9770);
+}
+
+.swatch.custom input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.field-hint {
+  margin-top: 7px;
+  font-size: 0.76rem;
+  font-weight: 300;
+  color: var(--muted-2);
+}
+
+.field-label .opt {
+  text-transform: none;
+  letter-spacing: 0.04em;
+  color: var(--muted-2);
+}
+
+/* Spotify song inside the wish card / reader */
+.wish-pop-song { margin-top: 12px; }
+.wish-pop-song:empty, .reader-song:empty { display: none; }
+
+.reader-song {
+  margin: 20px auto 0;
+  max-width: 400px;
+  width: 100%;
+}
+
+.spotify-embed iframe {
+  display: block;
+  width: 100%;
+  height: 80px;
+  border: 0;
+  border-radius: 12px;
+}
+
+/* little "has a song" tag on collection notes */
+.wish-note-song {
+  margin-top: 7px;
+  font-family: var(--sans);
+  font-size: 0.68rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--gold);
+  text-align: right;
 }
 
 .form-error {
@@ -1031,7 +1078,7 @@ body.brighten .jar-halo { animation-duration: 2.6s; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .jar-float, .jar-halo, .moon-deco, .sparkle-deco, .btn-primary:hover { animation: none; }
+  .jar-float, .jar-halo, .btn-primary:hover { animation: none; }
   .wish-note { animation-duration: 0.01s; }
   html { scroll-behavior: auto; }
 }

@@ -27,6 +27,17 @@ function pickPalette() {
   return PALETTES[0]
 }
 
+function hexToRgb(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex || '')
+  if (!m) return null
+  const n = parseInt(m[1], 16)
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
+}
+
+function mixRgb(a, b, t) {
+  return a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(',')
+}
+
 function makeGlowSprite(p) {
   const c = document.createElement('canvas')
   c.width = c.height = 128
@@ -50,6 +61,7 @@ export class JarEngine {
     this.jarWrap = jarWrap
     this.sprites = PALETTES.map(makeGlowSprite)
     this.sprite = this.sprites[0]
+    this.colorSprites = new Map()
     this.dpr = Math.min(window.devicePixelRatio || 1, 2)
     this.jarFlies = new Map() // wishId -> fly (jar-local coords)
     this.freeFlies = []       // screen-wide flies (after opening)
@@ -81,6 +93,22 @@ export class JarEngine {
   _randomSprite() {
     const p = pickPalette()
     return this.sprites[PALETTES.indexOf(p)]
+  }
+
+  /** Glow sprite tinted to a wish owner's chosen #rrggbb color. */
+  spriteForColor(hex) {
+    const rgb = hexToRgb(hex)
+    if (!rgb) return this._randomSprite()
+    const key = hex.toLowerCase()
+    if (!this.colorSprites.has(key)) {
+      const white = [255, 250, 235]
+      const sprite = makeGlowSprite({
+        core: mixRgb(rgb, white, 0.62),
+        mid: mixRgb(rgb, white, 0.05),
+      })
+      this.colorSprites.set(key, sprite)
+    }
+    return this.colorSprites.get(key)
   }
 
   /* ---------------------------- sizing ---------------------------- */
@@ -130,7 +158,7 @@ export class JarEngine {
 
   /* ------------------------- fly management ------------------------ */
 
-  _newJarFly(x, y) {
+  _newJarFly(x, y, colorHex) {
     return {
       x, y,
       vx: rand(-6, 6), vy: rand(-5, 5),
@@ -138,7 +166,8 @@ export class JarEngine {
       phase: rand(0, TAU),
       flareSpeed: rand(0.45, 1.25),
       size: rand(8, 15),
-      sprite: this._randomSprite(),
+      sprite: colorHex ? this.spriteForColor(colorHex) : this._randomSprite(),
+      color: colorHex || null,
       curious: Math.random() < 0.38, // a few shy-but-curious souls
       seed: Math.random() * 1000,
     }
@@ -171,7 +200,7 @@ export class JarEngine {
     for (const w of wishes) {
       if (!this.jarFlies.has(w.id)) {
         const p = this._randomJarPoint()
-        this.jarFlies.set(w.id, this._newJarFly(p.x, p.y))
+        this.jarFlies.set(w.id, this._newJarFly(p.x, p.y, w.color))
       }
     }
   }
@@ -262,7 +291,7 @@ export class JarEngine {
   /* --------------------- entering flight --------------------- */
 
   /** Animate a newborn firefly from `from` (client px) into the jar. */
-  launchWish(wishId, from, onArrive) {
+  launchWish(wishId, from, onArrive, colorHex) {
     const mouth = this.mouthClient()
     const rect = this.jarCanvas.getBoundingClientRect()
     const local = this._randomJarPoint()
@@ -273,7 +302,8 @@ export class JarEngine {
       wishId, t0: performance.now(), dur: this.reduced ? 700 : 2100,
       p0: from, p1: mid1, p2: mid2, p3: target, onArrive,
       phase: rand(0, TAU),
-      sprite: this._randomSprite(),
+      color: colorHex || null,
+      sprite: colorHex ? this.spriteForColor(colorHex) : this._randomSprite(),
     }
   }
 
@@ -327,7 +357,8 @@ export class JarEngine {
         x: rand(0, this.W), y: rand(0, this.H),
         vx: rand(-8, 8), vy: rand(-6, 6),
         phase: rand(0, TAU), flareSpeed: rand(0.45, 1.25),
-        size: rand(8, 15), sprite: this._randomSprite(),
+        size: rand(8, 15),
+        sprite: w.color ? this.spriteForColor(w.color) : this._randomSprite(),
         seed: Math.random() * 1000, speed: rand(5, 13),
       })
     }
@@ -478,7 +509,7 @@ export class JarEngine {
         this.entering = null
         const rect = this.jarCanvas.getBoundingClientRect()
         const local = { x: e.p3.x - rect.left, y: e.p3.y - rect.top }
-        const fly = this._newJarFly(local.x, local.y)
+        const fly = this._newJarFly(local.x, local.y, done.color)
         fly.sprite = done.sprite
         fly.vx = rand(-5, 5); fly.vy = rand(1, 8)
         this.jarFlies.set(done.wishId, fly)

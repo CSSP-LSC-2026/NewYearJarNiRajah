@@ -19,13 +19,6 @@
     <div class="room-glow" aria-hidden="true"></div>
     <div class="vignette" aria-hidden="true"></div>
 
-    <!-- a sleepy little moon keeping watch -->
-    <svg class="moon-deco" viewBox="0 0 100 100" aria-hidden="true">
-      <path d="M63 7a39 39 0 1 0 30 54A31 31 0 0 1 63 7z" fill="#ffe9bb" opacity="0.92" />
-      <path d="M76 28l1.9 5 5.1 1.9-5.1 2L76 42l-1.9-5.1L69 35l5.1-2z" fill="#ffd97a" />
-      <circle cx="84" cy="52" r="2.2" fill="#fff3d0" opacity="0.85" />
-    </svg>
-
     <!-- ============ COUNTDOWN (before the New Year) ============ -->
     <header id="countdownBlock" class="countdown-block">
       <div class="countdown" role="timer" aria-label="Countdown to January 1, 2027, Philippine Time">
@@ -45,9 +38,7 @@
     <main id="stageView" class="stage">
       <h1 id="heroTitle" class="hero-title">A Little Light for the Year Ahead.</h1>
       <p id="heroSub" class="hero-sub">Each firefly inside carries a wish someone wished for 2026.<br />Tap one to read it.</p>
-      <span class="sparkle-deco sd-1" aria-hidden="true">&#10022;</span>
-      <span class="sparkle-deco sd-2" aria-hidden="true">&#10022;</span>
-      <span class="sparkle-deco sd-3" aria-hidden="true">&#9829;</span>
+
 
       <div id="jarWrap" class="jar-wrap" aria-label="The wishing jar. Click a firefly inside to read its wish.">
         <div class="jar-halo" aria-hidden="true"></div>
@@ -152,6 +143,9 @@
           <span class="btn-sparkle" aria-hidden="true">&#10038;</span> Open the Jar
         </button>
         <button id="exploreBtn" class="btn-ghost hidden" type="button">Explore All Wishes</button>
+        <button id="releaseBtn2" class="btn-ghost hidden" type="button">
+          <span class="btn-sparkle" aria-hidden="true">&#10038;</span> Release a Wish
+        </button>
       </div>
       <p id="stageHint" class="stage-hint">Tap a firefly to read the wish it carries</p>
     </main>
@@ -162,6 +156,7 @@
       <p id="wishPopText" class="wish-pop-text"></p>
       <p class="wish-pop-name">&mdash; <span id="wishPopName"></span></p>
       <p id="wishPopDate" class="wish-pop-date"></p>
+      <div id="wishPopSong" class="wish-pop-song"></div>
     </div>
 
     <!-- ============ COLLECTION (after the New Year) ============ -->
@@ -208,6 +203,25 @@
             <textarea id="wishInput" rows="3" maxlength="140" placeholder="Something you hope for, quietly, this year&hellip;"></textarea>
             <span id="wishCount" class="char-count">0/140</span>
           </div>
+          <label class="field-label" id="colorLabel">Pick your firefly&rsquo;s color</label>
+          <div class="color-row" id="colorRow" role="radiogroup" aria-labelledby="colorLabel">
+            <button type="button" class="swatch selected" data-color="#ffd166" data-name="Honey gold" style="--c:#ffd166" aria-label="Honey gold"></button>
+            <button type="button" class="swatch" data-color="#ffb59e" data-name="Peach" style="--c:#ffb59e" aria-label="Peach"></button>
+            <button type="button" class="swatch" data-color="#ffafcc" data-name="Blush pink" style="--c:#ffafcc" aria-label="Blush pink"></button>
+            <button type="button" class="swatch" data-color="#a7e8bd" data-name="Mint" style="--c:#a7e8bd" aria-label="Mint"></button>
+            <button type="button" class="swatch" data-color="#a5d8ff" data-name="Sky blue" style="--c:#a5d8ff" aria-label="Sky blue"></button>
+            <button type="button" class="swatch" data-color="#cdb4f6" data-name="Lilac" style="--c:#cdb4f6" aria-label="Lilac"></button>
+            <button type="button" class="swatch" data-color="#ff9770" data-name="Coral" style="--c:#ff9770" aria-label="Coral"></button>
+            <label class="swatch custom" title="Your own color">
+              <input type="color" id="colorCustom" value="#ffe9a8" aria-label="Custom firefly color" />
+            </label>
+          </div>
+          <p class="field-hint" id="colorName">Honey gold</p>
+          <label class="field-label" for="spotifyInput">A song for your wish <span class="opt">(optional)</span></label>
+          <div class="field-wrap">
+            <input id="spotifyInput" type="url" inputmode="url" autocomplete="off" placeholder="Paste a Spotify song link&hellip;" />
+          </div>
+          <p class="field-hint">When a visitor finds your firefly, your song starts to play.</p>
           <!-- honeypot: real visitors never see this -->
           <div class="hp-field" aria-hidden="true">
             <label>Leave this empty<input id="hpField" type="text" tabindex="-1" autocomplete="off" /></label>
@@ -229,6 +243,7 @@
         <p id="readerText" class="reader-text"></p>
         <p class="reader-name">&mdash; <span id="readerName"></span></p>
         <p id="readerDate" class="reader-date"></p>
+        <div id="readerSong" class="reader-song"></div>
       </div>
     </div>
 

@@ -42,13 +42,14 @@ export async function onRequestPatch(context) {
     const sql = getSql(context.env)
     const rows = await sql`
       UPDATE wishes SET status = ${status} WHERE id = ${id}
-      RETURNING id, name, wish, created_at, status, source`
+      RETURNING id, name, wish, created_at, status, source, color, spotify_url`
     if (!rows.length) return json({ error: 'not found' }, 404)
     const r = rows[0]
     return json({
       wish: {
         id: r.id, name: r.name, wish: r.wish,
         createdAt: r.created_at, status: r.status, source: r.source,
+        color: r.color, spotifyUrl: r.spotify_url,
       },
     })
   } catch (err) {

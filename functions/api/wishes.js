@@ -57,7 +57,7 @@ export async function onRequestGet({ env }) {
   try {
     const sql = getSql(env)
     const rows = await sql`
-      SELECT id, name, wish, created_at, status, source
+      SELECT id, name, wish, created_at, status, source, color, spotify_url
       FROM wishes
       WHERE status = 'visible'
       ORDER BY created_at ASC
@@ -70,6 +70,8 @@ export async function onRequestGet({ env }) {
         createdAt: r.created_at,
         status: r.status,
         source: r.source,
+        color: r.color,
+        spotifyUrl: r.spotify_url,
       })),
     })
   } catch (err) {
@@ -93,6 +95,19 @@ export async function onRequestPost({ env, request }) {
   if (!name) return json({ error: 'name is required' }, 400)
   if (wish.length < 4) return json({ error: 'wish is too short' }, 400)
 
+  // The firefly's chosen color (#rrggbb) — anything else becomes null.
+  const colorRaw = typeof payload?.color === 'string' ? payload.color.trim() : ''
+  const color = /^#[0-9a-fA-F]{6}$/.test(colorRaw) ? colorRaw.toLowerCase() : null
+
+  // Optional Spotify link — validated and canonicalized, or rejected.
+  let spotifyUrl = null
+  const spRaw = typeof payload?.spotifyUrl === 'string' ? payload.spotifyUrl.trim() : ''
+  if (spRaw) {
+    const m = spRaw.match(/^(?:https?:\/\/)?(?:open\.spotify\.com\/(?:intl-[a-z]{2}\/)?|spotify:)(track|album|playlist|episode|show)[:\\/]([A-Za-z0-9]{10,})/i)
+    if (!m) return json({ error: 'invalid spotify url' }, 400)
+    spotifyUrl = `https://open.spotify.com/${m[1].toLowerCase()}/${m[2]}`
+  }
+
   const ip = request.headers.get('CF-Connecting-IP') || 'unknown'
   if (throttled(ip)) return json({ error: 'slow down a little' }, 429)
 
@@ -111,16 +126,17 @@ export async function onRequestPost({ env, request }) {
     const status = looksLikeSpam(name, wish) ? 'held' : 'visible'
 
     const inserted = await sql`
-      INSERT INTO wishes (id, name, wish, status, source)
-      VALUES (${id}, ${name}, ${wish}, ${status}, 'web')
-      ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, wish = EXCLUDED.wish
-      RETURNING id, name, wish, created_at, status, source`
+      INSERT INTO wishes (id, name, wish, status, source, color, spotify_url)
+      VALUES (${id}, ${name}, ${wish}, ${status}, 'web', ${color}, ${spotifyUrl})
+      ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, wish = EXCLUDED.wish, color = EXCLUDED.color, spotify_url = EXCLUDED.spotify_url
+      RETURNING id, name, wish, created_at, status, source, color, spotify_url`
 
     const r = inserted[0]
     return json({
       wish: {
         id: r.id, name: r.name, wish: r.wish,
         createdAt: r.created_at, status: r.status, source: r.source,
+        color: r.color, spotifyUrl: r.spotify_url,
       },
     }, 201)
   } catch (err) {

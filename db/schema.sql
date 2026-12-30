@@ -15,6 +15,10 @@ CREATE TABLE IF NOT EXISTS wishes (
 CREATE INDEX IF NOT EXISTS wishes_status_created_idx
   ON wishes (status, created_at);
 
+-- Per-wish firefly color + optional Spotify song (safe on existing DBs too)
+ALTER TABLE wishes ADD COLUMN IF NOT EXISTS color TEXT;
+ALTER TABLE wishes ADD COLUMN IF NOT EXISTS spotify_url TEXT;
+
 -- The jar's opening lights (mirrors SEED_WISHES in src/store.js)
 INSERT INTO wishes (id, name, wish, created_at, status, source) VALUES
   ('seed-001', 'Rajah',          'That this year, I finally believe my own light is enough — and share it bravely.', '2026-01-03T21:14:00+08:00', 'visible', 'seed'),
@@ -34,3 +38,27 @@ INSERT INTO wishes (id, name, wish, created_at, status, source) VALUES
   ('seed-015', 'Jeboy',          'To be kinder to myself. Less self-doubt, more small wins.', '2026-11-29T23:05:00+08:00', 'visible', 'seed'),
   ('seed-016', 'Althea',         'For every student who feels lost this year: may you find one person who believes in you.', '2026-12-24T21:59:00+08:00', 'visible', 'seed')
 ON CONFLICT (id) DO NOTHING;
+
+-- Seed colors + songs (mirrors SEED_COLORS / SEED_SONGS in src/store.js)
+UPDATE wishes SET color = '#ffd166' WHERE id = 'seed-001';
+UPDATE wishes SET color = '#ffb59e' WHERE id = 'seed-002';
+UPDATE wishes SET color = '#ffafcc' WHERE id = 'seed-003';
+UPDATE wishes SET color = '#a7e8bd' WHERE id = 'seed-004';
+UPDATE wishes SET color = '#a5d8ff' WHERE id = 'seed-005';
+UPDATE wishes SET color = '#cdb4f6' WHERE id = 'seed-006';
+UPDATE wishes SET color = '#ff9770' WHERE id = 'seed-007';
+UPDATE wishes SET color = '#ffd166' WHERE id = 'seed-008';
+UPDATE wishes SET color = '#ffb59e' WHERE id = 'seed-009';
+UPDATE wishes SET color = '#ffafcc' WHERE id = 'seed-010';
+UPDATE wishes SET color = '#a7e8bd' WHERE id = 'seed-011';
+UPDATE wishes SET color = '#a5d8ff' WHERE id = 'seed-012';
+UPDATE wishes SET color = '#cdb4f6' WHERE id = 'seed-013';
+UPDATE wishes SET color = '#ff9770' WHERE id = 'seed-014';
+UPDATE wishes SET color = '#ffd166' WHERE id = 'seed-015';
+UPDATE wishes SET color = '#ffb59e' WHERE id = 'seed-016';
+
+UPDATE wishes SET spotify_url = 'https://open.spotify.com/track/0VjIjW4GlUZAMYd2vXMi3b' WHERE id = 'seed-001';
+UPDATE wishes SET spotify_url = 'https://open.spotify.com/track/6UelLqGlWMcVH1E5c4H7lY' WHERE id = 'seed-004';
+UPDATE wishes SET spotify_url = 'https://open.spotify.com/track/4cktbXiXOapiLBMprHFErI' WHERE id = 'seed-006';
+UPDATE wishes SET spotify_url = 'https://open.spotify.com/track/0RiRZpuVRbi7oqRdSMwhQY' WHERE id = 'seed-009';
+UPDATE wishes SET spotify_url = 'https://open.spotify.com/track/3PfIrDoz19wz7qK7tYeu62' WHERE id = 'seed-012';

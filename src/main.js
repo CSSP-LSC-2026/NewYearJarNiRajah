@@ -1,6 +1,6 @@
 import './style.css'
 import { JarEngine } from './engine.js'
-import { store, escapeHtml, formatDate, NAME_MAX, WISH_MAX } from './store.js'
+import { store, escapeHtml, formatDate, NAME_MAX, WISH_MAX, normalizeSpotify, spotifyParts } from './store.js'
 
 /* ------------------------------------------------------------------ */
 /*  A Jar Full of Wishes — orchestration                                */
@@ -122,7 +122,7 @@ function swapText(el, text, html = false) {
 
 function setStageMode(mode) {
   stageMode = mode
-  const releaseBtn = $('releaseBtn'), openBtn = $('openJarBtn'), exploreBtn = $('exploreBtn')
+  const releaseBtn = $('releaseBtn'), openBtn = $('openJarBtn'), exploreBtn = $('exploreBtn'), releaseBtn2 = $('releaseBtn2')
 
   if (mode === 'pre') {
     countdownBlock.classList.remove('hidden', 'fading')
@@ -140,6 +140,7 @@ function setStageMode(mode) {
     swapText(heroTitle, 'The year has changed.')
     swapText(heroSub, 'Shall we see what we wished for?')
     releaseBtn.classList.add('hidden')
+    releaseBtn2.classList.add('hidden')
     openBtn.classList.remove('hidden')
     exploreBtn.classList.add('hidden')
     stageHint.classList.add('hidden')
@@ -152,6 +153,7 @@ function setStageMode(mode) {
     swapText(heroTitle, 'The jar has opened.')
     swapText(heroSub, 'Every wish inside became light in the night sky. Open the collection to read them all.')
     releaseBtn.classList.add('hidden')
+    releaseBtn2.classList.remove('hidden')
     openBtn.classList.add('hidden')
     exploreBtn.classList.remove('hidden')
     stageHint.classList.add('hidden')
@@ -308,6 +310,7 @@ function renderCollection() {
         <p class="wish-note-text">${escapeHtml(w.wish)}</p>
         <p class="wish-note-name">— ${escapeHtml(w.name)}</p>
         <p class="wish-note-date">${escapeHtml(formatDate(w.createdAt))}</p>
+        ${w.spotifyUrl ? '<p class="wish-note-song">&#9834; has a song</p>' : ''}
       </article>`
   }).join('')
 
@@ -327,6 +330,75 @@ wishSearch.addEventListener('input', renderCollection)
 $('shuffleBtn').addEventListener('click', () => { shuffleSeed = Date.now() % 100000; renderCollection() })
 $('backToJarBtn').addEventListener('click', showStage)
 
+/* ------------------------------ Spotify playback ------------------------------ */
+/* Clicking a firefly that carries a song mounts Spotify's official    */
+/* Embed IFrame player and calls play() from that click, so the song   */
+/* starts right away. Closing the card pauses it. If the IFrame API    */
+/* is blocked, we fall back to the standard embed player.              */
+
+let spotifyApiPromise = null
+let activeController = null
+let songToken = 0
+
+function loadSpotifyApi() {
+  if (window.Spotify?.createController) return Promise.resolve(window.Spotify)
+  if (spotifyApiPromise) return spotifyApiPromise
+  spotifyApiPromise = new Promise((resolve, reject) => {
+    const prev = window.onSpotifyIframeApiReady
+    window.onSpotifyIframeApiReady = (api) => { if (prev) prev(api); resolve(api) }
+    const s = document.createElement('script')
+    s.src = 'https://open.spotify.com/embed/iframe-api/v1'
+    s.async = true
+    s.onerror = () => reject(new Error('spotify api blocked'))
+    document.head.appendChild(s)
+    setTimeout(() => reject(new Error('spotify api timeout')), 6000)
+  })
+  return spotifyApiPromise
+}
+
+function stopSong() {
+  songToken++
+  try { activeController?.pause() } catch { /* already gone */ }
+  activeController = null
+  const a = $('wishPopSong'); if (a) a.innerHTML = ''
+  const b = $('readerSong'); if (b) b.innerHTML = ''
+}
+
+function mountSong(container, url) {
+  if (!container) return
+  container.innerHTML = ''
+  const parts = spotifyParts(url)
+  if (!parts) return
+  const token = ++songToken
+  const el = document.createElement('div')
+  el.className = 'spotify-embed'
+  container.appendChild(el)
+
+  const fallback = () => {
+    if (token !== songToken || !el.isConnected) return
+    el.innerHTML = `<iframe title="Spotify preview" src="https://open.spotify.com/embed/${parts.type}/${parts.id}?utm_source=generator&theme=0" width="100%" height="80" frameborder="0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>`
+  }
+  const timer = setTimeout(fallback, 3500)
+
+  loadSpotifyApi()
+    .then((api) => {
+      clearTimeout(timer)
+      if (token !== songToken || !el.isConnected) return
+      try {
+        api.createController(
+          el,
+          { width: '100%', height: 80, uri: `spotify:${parts.type}:${parts.id}` },
+          (controller) => {
+            if (token !== songToken) { try { controller.pause() } catch {} return }
+            activeController = controller
+            try { controller.play() } catch { /* the player controls still work */ }
+          },
+        )
+      } catch { fallback() }
+    })
+    .catch(() => { clearTimeout(timer); fallback() })
+}
+
 /* reader modal */
 const readerModal = $('readerModal')
 function openReader(w) {
@@ -334,8 +406,9 @@ function openReader(w) {
   $('readerName').textContent = w.name
   $('readerDate').textContent = formatDate(w.createdAt)
   readerModal.classList.remove('hidden')
+  if (w.spotifyUrl) mountSong($('readerSong'), w.spotifyUrl)
 }
-function closeReader() { readerModal.classList.add('hidden') }
+function closeReader() { stopSong(); readerModal.classList.add('hidden') }
 $('readerClose').addEventListener('click', closeReader)
 readerModal.addEventListener('click', (e) => { if (e.target === readerModal) closeReader() })
 
@@ -357,6 +430,28 @@ function updateCounts() {
 nameInput.addEventListener('input', updateCounts)
 wishInput.addEventListener('input', updateCounts)
 
+/* firefly color picker */
+let selectedColor = '#ffd166'
+function setColor(hex, name) {
+  selectedColor = hex
+  document.querySelectorAll('.swatch[data-color]').forEach((el) => {
+    el.classList.toggle('selected', el.dataset.color.toLowerCase() === String(hex).toLowerCase())
+  })
+  $('colorName').textContent = name || 'Your own color'
+}
+$('colorRow')?.addEventListener('click', (e) => {
+  const b = e.target.closest('.swatch[data-color]')
+  if (b) setColor(b.dataset.color, b.dataset.name)
+})
+$('colorCustom')?.addEventListener('input', (e) => setColor(e.target.value, 'Your own color'))
+
+function resetWishForm() {
+  wishForm.reset()
+  updateCounts()
+  setColor('#ffd166', 'Honey gold')
+  const custom = $('colorCustom'); if (custom) custom.value = '#ffe9a8'
+}
+
 function openWishModal() {
   modalOpenedAt = Date.now()
   formError.textContent = ''
@@ -371,6 +466,7 @@ function closeWishModal() {
 }
 
 $('releaseBtn').addEventListener('click', openWishModal)
+$('releaseBtn2')?.addEventListener('click', openWishModal)
 $('wishModalClose').addEventListener('click', closeWishModal)
 wishModal.addEventListener('click', (e) => { if (e.target === wishModal) closeWishModal() })
 
@@ -389,13 +485,21 @@ wishForm.addEventListener('submit', (e) => {
   const isBot = $('hpField').value.length > 0 || (Date.now() - modalOpenedAt < 1400 && wishInput.value.length > 0 && Date.now() - modalOpenedAt < 1400 && nameInput.value.length > 0 && Date.now() - modalOpenedAt < 900)
   if (isBot) {
     closeWishModal()
-    wishForm.reset(); updateCounts()
+    resetWishForm()
     toast('Your light is traveling to the jar…')
     return
   }
 
+  const songRaw = $('spotifyInput').value.trim()
+  if (songRaw && !normalizeSpotify(songRaw)) {
+    submitting = false
+    submitBtn.disabled = false
+    formError.textContent = 'That Spotify link does not look right \u2014 paste a song link like open.spotify.com/track/\u2026'
+    return
+  }
+
   holdJarSync = true
-  const res = store.addWish({ name: nameInput.value, wish: wishInput.value })
+  const res = store.addWish({ name: nameInput.value, wish: wishInput.value, color: selectedColor, spotifyUrl: songRaw || undefined })
   if (!res.ok) {
     holdJarSync = false
     submitting = false
@@ -405,7 +509,7 @@ wishForm.addEventListener('submit', (e) => {
   }
 
   const newWish = res.wish
-  wishForm.reset(); updateCounts()
+  resetWishForm()
   closeWishModal()
 
   if (res.held || newWish.status === 'held') {
@@ -418,7 +522,7 @@ wishForm.addEventListener('submit', (e) => {
     labelWishId = wishId
     labelUntil = Date.now() + 3200
     twinkle(false)
-  })
+  }, newWish.color)
   holdJarSync = false
   syncJarFiltered()
   toast(`${newWish.name}, your wish is becoming a firefly…`, 3800)
@@ -458,12 +562,14 @@ function openWishPop(wishId, cx, cy) {
   wishPop.style.top = cy + 'px'
   wishPop.classList.toggle('below', cy < 230)
   wishPop.classList.remove('hidden')
+  if (w.spotifyUrl) mountSong($('wishPopSong'), w.spotifyUrl)
   engine.celebrateAt(cx, cy, 9)
   twinkle(false, true)
 }
 
 function closeWishPop() {
   popWishId = null
+  stopSong()
   wishPop.classList.add('hidden')
 }
 $('wishPopClose').addEventListener('click', closeWishPop)
@@ -493,7 +599,7 @@ function doShimmer() {
 
 jarWrap.addEventListener('pointermove', (e) => {
   engine.setPointer(e.clientX, e.clientY)
-  if (e.pointerType === 'mouse' && stageMode !== 'post-opened') {
+  if (e.pointerType === 'mouse') {
     hoverWishId = engine.pick(e.clientX, e.clientY)
     engine.hoverId = hoverWishId
     jarFloat.style.cursor = hoverWishId ? 'pointer' : 'default'
@@ -513,7 +619,7 @@ window.addEventListener('pointermove', (e) => {
 }, { passive: true })
 
 jarWrap.addEventListener('click', (e) => {
-  if (stageMode === 'post-opened' || view !== 'stage') return
+  if (view !== 'stage') return
   const id = engine.pick(e.clientX, e.clientY)
   if (id) {
     const pos = engine.flyClientPos(id)

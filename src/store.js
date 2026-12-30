@@ -32,6 +32,20 @@ export const SEED_WISHES = [
   { id: 'seed-016', name: 'Althea', wish: 'For every student who feels lost this year: may you find one person who believes in you.', createdAt: '2026-12-24T21:59:00+08:00', status: 'visible', source: 'seed' },
 ]
 
+/* Each seed light glows in its own color; a few carry a song. */
+const SEED_COLORS = ['#ffd166', '#ffb59e', '#ffafcc', '#a7e8bd', '#a5d8ff', '#cdb4f6', '#ff9770']
+const SEED_SONGS = {
+  'seed-001': 'https://open.spotify.com/track/0VjIjW4GlUZAMYd2vXMi3b',
+  'seed-004': 'https://open.spotify.com/track/6UelLqGlWMcVH1E5c4H7lY',
+  'seed-006': 'https://open.spotify.com/track/4cktbXiXOapiLBMprHFErI',
+  'seed-009': 'https://open.spotify.com/track/0RiRZpuVRbi7oqRdSMwhQY',
+  'seed-012': 'https://open.spotify.com/track/3PfIrDoz19wz7qK7tYeu62',
+}
+SEED_WISHES.forEach((w, i) => {
+  w.color = SEED_COLORS[i % SEED_COLORS.length]
+  w.spotifyUrl = SEED_SONGS[w.id] || null
+})
+
 /* ----------------------------- helpers ----------------------------- */
 
 export function sanitize(str, max) {
@@ -62,6 +76,31 @@ export function looksLikeSpam(name, wish) {
   return SPAM_WORDS.some((w) => text.includes(w))
 }
 
+/** Normalize a firefly color to lowercase #rrggbb, or null. */
+export function normalizeColor(v) {
+  const s = String(v ?? '').trim()
+  if (/^#[0-9a-fA-F]{6}$/.test(s)) return s.toLowerCase()
+  if (/^#[0-9a-fA-F]{3}$/.test(s)) return '#' + s.slice(1).split('').map((c) => c + c).join('').toLowerCase()
+  return null
+}
+
+/** Parse a Spotify link/URI into { type, id }, or null. */
+export function spotifyParts(v) {
+  if (!v) return null
+  const str = String(v).trim()
+  const uri = str.match(/^spotify:(track|album|playlist|episode|show):([A-Za-z0-9]{10,})$/i)
+  if (uri) return { type: uri[1].toLowerCase(), id: uri[2] }
+  const m = str.match(/open\.spotify\.com\/(?:intl-[a-z]{2}\/)?(track|album|playlist|episode|show)\/([A-Za-z0-9]{10,})/i)
+  if (m) return { type: m[1].toLowerCase(), id: m[2] }
+  return null
+}
+
+/** Canonical https Spotify URL, or null when the input is not a Spotify link. */
+export function normalizeSpotify(v) {
+  const parts = spotifyParts(v)
+  return parts ? `https://open.spotify.com/${parts.type}/${parts.id}` : null
+}
+
 function hashKey(name, wish) {
   return `${name.toLowerCase()}|${wish.toLowerCase()}`
 }
@@ -79,6 +118,8 @@ function mapRow(r) {
     createdAt: r.createdAt || r.created_at || new Date().toISOString(),
     status: ['visible', 'hidden', 'held'].includes(r.status) ? r.status : 'visible',
     source: r.source || 'neon',
+    color: normalizeColor(r.color),
+    spotifyUrl: normalizeSpotify(r.spotifyUrl || r.spotify_url),
   }
 }
 
@@ -124,12 +165,21 @@ class WishStore {
    * Add a wish. Guards: rate limit, exact-duplicate, spam -> held.
    * Persists locally first (instant), then syncs to Neon if connected.
    */
-  addWish({ name, wish }) {
+  addWish({ name, wish, color, spotifyUrl }) {
     const cleanName = sanitize(name, NAME_MAX)
     const cleanWish = sanitize(wish, WISH_MAX)
     if (!cleanName) return { ok: false, error: 'Please add your name or a nickname.' }
     if (!cleanWish) return { ok: false, error: 'Your wish seems empty — tell us what you hope for.' }
     if (cleanWish.length < 4) return { ok: false, error: 'Give your wish a few more words to glow with.' }
+
+    const cleanColor = normalizeColor(color)
+    let cleanSpotify = null
+    if (spotifyUrl && String(spotifyUrl).trim()) {
+      cleanSpotify = normalizeSpotify(spotifyUrl)
+      if (!cleanSpotify) {
+        return { ok: false, error: 'That Spotify link does not look right — paste a song link like open.spotify.com/track/…' }
+      }
+    }
 
     const now = Date.now()
     const last = Number(localStorage.getItem(LS_LAST_SUBMIT) || 0)
@@ -150,6 +200,8 @@ class WishStore {
       createdAt: new Date().toISOString(),
       status: held ? 'held' : 'visible',
       source: 'web',
+      color: cleanColor,
+      spotifyUrl: cleanSpotify,
     }
     this.wishes.push(entry)
     this._save()
@@ -238,7 +290,7 @@ class WishStore {
       const { res, data } = await this._fetchJson('/api/wishes', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: entry.id, name: entry.name, wish: entry.wish }),
+        body: JSON.stringify({ id: entry.id, name: entry.name, wish: entry.wish, color: entry.color || null, spotifyUrl: entry.spotifyUrl || null }),
       })
       if (res.ok && data?.wish) {
         this.dbMode = 'connected'
@@ -271,8 +323,8 @@ class WishStore {
 
   toCSV() {
     const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`
-    const rows = [['id', 'name', 'wish', 'created_at', 'status', 'source']]
-    for (const w of this.wishes) rows.push([w.id, w.name, w.wish, w.createdAt, w.status, w.source])
+    const rows = [['id', 'name', 'wish', 'created_at', 'status', 'source', 'color', 'spotify_url']]
+    for (const w of this.wishes) rows.push([w.id, w.name, w.wish, w.createdAt, w.status, w.source, w.color || '', w.spotifyUrl || ''])
     return rows.map((r) => r.map(esc).join(',')).join('\n')
   }
 
@@ -288,6 +340,8 @@ class WishStore {
         createdAt: r.createdAt || new Date().toISOString(),
         status: ['visible', 'hidden', 'held'].includes(r.status) ? r.status : 'visible',
         source: 'import',
+        color: normalizeColor(r.color),
+        spotifyUrl: normalizeSpotify(r.spotifyUrl || r.spotify_url),
       }
       this.wishes.push(entry)
       added++
