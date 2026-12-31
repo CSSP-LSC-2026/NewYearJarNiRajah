@@ -1,0 +1,11 @@
+# Cloudflare Pages configuration for "A Jar Full of Wishes".
+# Build settings (also settable in the dashboard):
+#   Build command:        npm run build
+#   Build output dir:     dist
+#   Root directory:       / (repo root)
+# Environment variables (Settings → Environment variables, Production + Preview):
+#   DATABASE_URL    Neon connection string, e.g. postgresql://user:pass@ep-...neon.tech/db?sslmode=require
+#   ADMIN_PASSCODE  passcode for Admin moderation + /api/admin/*
+name = "a-jar-full-of-wishes"
+compatibility_date = "2024-11-01"
+pages_build_output_dir = "dist"

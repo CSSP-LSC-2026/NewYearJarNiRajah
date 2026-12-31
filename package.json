@@ -1,0 +1,20 @@
+{
+  "name": "a-jar-full-of-wishes",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0 --port 5173",
+    "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0 --port 4173",
+    "dev:cf": "npm run build && wrangler pages dev dist --port 8788",
+    "deploy:cf": "npm run build && wrangler pages deploy dist --project-name a-jar-full-of-wishes"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^0.10.4"
+  },
+  "devDependencies": {
+    "vite": "^5.4.11",
+    "wrangler": "^3.99.0"
+  }
+}

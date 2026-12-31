@@ -1,0 +1,4 @@
+# Copy to `.dev.vars` for local Cloudflare Pages development
+# (`npm run build && npm run dev:cf`). Never commit real secrets.
+DATABASE_URL="postgresql://user:password@ep-example.aws-ap-southeast-1.aws.neon.tech/neondb?sslmode=require"
+ADMIN_PASSCODE="light2026"
