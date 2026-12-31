@@ -15,6 +15,7 @@ const $ = (id) => document.getElementById(id)
 const TARGET_UTC = Date.UTC(2027, 0, 1, 0, 0, 0) - 8 * 3600 * 1000
 
 const LS_OPENED = 'ajar_opened_2027'
+const LS_ADDED = 'ajar_added_wish'
 const LS_SOUND = 'ajar_sound_v1'
 
 /* ------------------------------ date state ------------------------------ */
@@ -117,6 +118,24 @@ function swapText(el, text, html = false) {
   el.classList.remove('swap'); void el.offsetWidth; el.classList.add('swap')
 }
 
+function hasAddedWish() { try { return localStorage.getItem(LS_ADDED) === '1' } catch { return false } }
+
+function markAddedWish() {
+  try { localStorage.setItem(LS_ADDED, '1') } catch { /* this visit only */ }
+  refreshOpenGate()
+}
+
+/* After New Year, the jar opens only for a visitor who has released their
+   own wish first: "Release a Wish" appears, and once added, it swaps to
+   "Open the Jar". */
+function refreshOpenGate() {
+  if (stageMode !== 'post-unopened') return
+  const added = hasAddedWish()
+  $('releaseBtn')?.classList.toggle('hidden', added)
+  $('openJarBtn')?.classList.toggle('hidden', !added)
+  swapText(heroSub, added ? 'Shall we see what we wished for?' : 'Add your wish first, then open the jar.')
+}
+
 function setStageMode(mode) {
   stageMode = mode
   const releaseBtn = $('releaseBtn'), openBtn = $('openJarBtn'), exploreBtn = $('exploreBtn'), releaseBtn2 = $('releaseBtn2')
@@ -134,14 +153,12 @@ function setStageMode(mode) {
   } else if (mode === 'post-unopened') {
     countdownBlock.classList.add('hidden')
     swapText(heroTitle, 'The year has changed.')
-    swapText(heroSub, 'Shall we see what we wished for?')
-    releaseBtn.classList.add('hidden')
     releaseBtn2.classList.add('hidden')
-    openBtn.classList.remove('hidden')
     exploreBtn.classList.add('hidden')
     jarSvg.classList.remove('lid-open')
     document.body.classList.remove('brighten')
     if (!jarHasFlies) { engine.gatherIntoJar(store.visible()); jarHasFlies = true }
+    refreshOpenGate()
   } else {
     // post-opened
     countdownBlock.classList.add('hidden')
@@ -595,10 +612,12 @@ wishForm.addEventListener('submit', (e) => {
     return
   }
 
+  markAddedWish() // unlocks "Open the Jar" after New Year
   engine.launchWish(newWish.id, from, (wishId) => {
     labelWishId = wishId
     labelUntil = Date.now() + 3200
     twinkle(false)
+    refreshOpenGate()
   }, newWish.color)
   holdJarSync = false
   syncJarFiltered()
@@ -1082,6 +1101,7 @@ $('adminPreviewBtn').addEventListener('click', goPreview2027)
 $('adminLiveBtn').addEventListener('click', goLive)
 $('adminForgetBtn').addEventListener('click', () => {
   localStorage.removeItem(LS_OPENED)
+  localStorage.removeItem(LS_ADDED)
   sessionSawMidnight = false
   closeAdmin()
   if (view === 'collection') showStage()
