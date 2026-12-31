@@ -9,6 +9,7 @@
 
 import { neon } from '@neondatabase/serverless'
 import { checkPasscode } from '../../../_lib/adminAuth.js'
+import { ensureWishesTable } from '../../../_lib/ensureWishes.js'
 
 const json = (body, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -45,6 +46,7 @@ export async function onRequestPatch(context) {
   }
   try {
     const sql = getSql(context.env)
+    await ensureWishesTable(sql)
     const rows = await sql`
       UPDATE wishes SET status = ${status} WHERE id = ${id}
       RETURNING id, name, wish, created_at, status, source, color, spotify_url`
@@ -67,6 +69,7 @@ export async function onRequestDelete(context) {
   const id = context.params.id
   try {
     const sql = getSql(context.env)
+    await ensureWishesTable(sql)
     await sql`DELETE FROM wishes WHERE id = ${id}`
     return json({ ok: true })
   } catch (err) {

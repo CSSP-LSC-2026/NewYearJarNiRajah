@@ -1008,7 +1008,8 @@ $('changePinBtn')?.addEventListener('click', () => {
 function dbStatusText() {
   if (store.dbMode === 'connected') return 'Connected to Neon \u2014 wishes are shared with every visitor.'
   if (store.dbMode === 'checking') return 'Checking the database\u2026'
-  return 'Not connected yet \u2014 wishes live only in this browser. (Connect Neon on Cloudflare Pages to share the jar; see README.)'
+  const detail = store.dbError ? ` (${store.dbError})` : ''
+  return `Not connected to Neon${detail} \u2014 wishes live only in this browser, so other devices can\u2019t see them. Fix: Cloudflare Pages \u2192 Settings \u2192 Environment variables \u2192 Production: set DATABASE_URL (and ADMIN_PASSCODE), then Deployments \u2192 Create new deployment.`
 }
 
 function renderAdmin() {
@@ -1058,7 +1059,9 @@ $('dbSyncBtn').addEventListener('click', async () => {
   toast('Gathering wishes from Neon\u2026')
   const ok = await store.syncFromApi()
   renderAdmin()
-  toast(ok ? 'Synced \u2014 the jar is up to date.' : 'Neon is not reachable yet \u2014 still local-only.')
+  toast(ok
+    ? 'Synced \u2014 the jar is up to date.'
+    : `Still not connected${store.dbError ? ` (${store.dbError})` : ''} \u2014 see the note above.`)
 })
 
 $('exportCsvBtn').addEventListener('click', () => {

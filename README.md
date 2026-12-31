@@ -65,7 +65,13 @@ Then set these **environment variables** (Settings → Environment variables, fo
 | `DATABASE_URL`   | your Neon connection string                                  |
 | `ADMIN_PASSCODE` | optional legacy passcode — only used until you set one on the Admin page (which stores it, hashed, in Neon) |
 
-Redeploy after adding variables. The frontend calls `GET/POST /api/wishes`
+Redeploy after adding variables — environment changes only apply to **new** deployments,
+so use Deployments → *Create new deployment* (not Retry), and make sure the variables are
+set for **Production** (add them under Preview too if you test preview URLs). The Functions
+create the `wishes` table/columns automatically, so running `db/schema.sql` is optional —
+but if the Admin desk says "Not connected to Neon", the message in parentheses tells you
+why (e.g. `DATABASE_URL is not configured`, or HTTP 404 = Functions not deployed).
+The frontend calls `GET/POST /api/wishes`
 (Cloudflare Pages Functions in [`functions/`](functions/), powered by
 `@neondatabase/serverless`), so every visitor shares one jar. Blog-post note:
 `.dev.vars`/secrets are never committed — see `.dev.vars.example`.

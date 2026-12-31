@@ -6,6 +6,7 @@
 /* ------------------------------------------------------------------ */
 
 import { neon } from '@neondatabase/serverless'
+import { ensureWishesTable } from '../_lib/ensureWishes.js'
 
 const NAME_MAX = 24
 const WISH_MAX = 140
@@ -56,6 +57,7 @@ function throttled(ip) {
 export async function onRequestGet({ env }) {
   try {
     const sql = getSql(env)
+    await ensureWishesTable(sql)
     const rows = await sql`
       SELECT id, name, wish, created_at, status, source, color, spotify_url
       FROM wishes
@@ -115,6 +117,7 @@ export async function onRequestPost({ env, request }) {
 
   try {
     const sql = getSql(env)
+    await ensureWishesTable(sql)
 
     const dup = await sql`
       SELECT id FROM wishes
