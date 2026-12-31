@@ -15,18 +15,16 @@ const $ = (id) => document.getElementById(id)
 const TARGET_UTC = Date.UTC(2027, 0, 1, 0, 0, 0) - 8 * 3600 * 1000
 
 const LS_OPENED = 'ajar_opened_2027'
-const LS_FORCE = 'ajar_force_2027'
 const LS_SOUND = 'ajar_sound_v1'
 
 /* ------------------------------ date state ------------------------------ */
 
 function afterNY() {
+  // Preview is temporary per tab (?preview=2027) and never sticks, so a
+  // plain visit always shows the live countdown before Jan 1, 2027 (PHT).
   const p = new URLSearchParams(location.search).get('preview')
   if (p === '2027') return true
   if (p === 'live') return false
-  const forced = localStorage.getItem(LS_FORCE)
-  if (forced === '1') return true
-  if (forced === '0') return false
   return Date.now() >= TARGET_UTC
 }
 
@@ -174,10 +172,11 @@ const cdEls = { d: $('cdDays'), h: $('cdHours'), m: $('cdMins'), s: $('cdSecs') 
 const pad2 = (n) => String(n).padStart(2, '0')
 
 function tickCountdown() {
+  if (stageMode === 'pre' && !midnightBusy) countdownBlock.classList.remove('hidden', 'fading')
   const diff = TARGET_UTC - Date.now()
   if (diff <= 0) {
     cdEls.d.textContent = cdEls.h.textContent = cdEls.m.textContent = cdEls.s.textContent = '00'
-    if (!midnightPlayed && stageMode === 'pre' && !afterNYForcedLive()) {
+    if (!midnightPlayed && stageMode === 'pre') {
       midnightPlayed = true
       playMidnight()
     }
@@ -191,11 +190,6 @@ function tickCountdown() {
   cdEls.h.textContent = pad2(h)
   cdEls.m.textContent = pad2(m)
   cdEls.s.textContent = pad2(s)
-}
-
-function afterNYForcedLive() {
-  const p = new URLSearchParams(location.search).get('preview')
-  return p === 'live' || localStorage.getItem(LS_FORCE) === '0'
 }
 
 /* ------------------------- the midnight ceremony ------------------------- */
@@ -918,12 +912,10 @@ $('exportCsvBtn').addEventListener('click', () => {
 
 /* preview + demo controls */
 function goPreview2027() {
-  localStorage.setItem(LS_FORCE, '1')
   location.href = `${location.pathname}?preview=2027`
 }
 function goLive() {
-  localStorage.setItem(LS_FORCE, '0')
-  location.href = `${location.pathname}?preview=live`
+  location.href = location.pathname
 }
 $('adminPreviewBtn').addEventListener('click', goPreview2027)
 $('adminLiveBtn').addEventListener('click', goLive)
@@ -965,6 +957,7 @@ document.addEventListener('keydown', (e) => {
 
 /* ------------------------------ init ------------------------------ */
 
+try { localStorage.removeItem('ajar_force_2027') } catch { /* older builds used this key */ }
 setStageMode(stageMode)
 tickCountdown()
 setInterval(tickCountdown, 250)
