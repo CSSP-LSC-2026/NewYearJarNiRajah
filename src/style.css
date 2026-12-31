@@ -20,7 +20,7 @@
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
-html { scroll-behavior: smooth; }
+html { scroll-behavior: smooth; overflow-x: hidden; }
 
 body {
   font-family: var(--sans);
@@ -33,6 +33,11 @@ body {
   background-color: var(--ink);
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
+}
+
+/* `clip` stops sideways panning entirely without a scroll container */
+@supports (overflow: clip) {
+  html, body { overflow-x: clip; }
 }
 
 .hidden { display: none !important; }
@@ -145,6 +150,8 @@ body.brighten .vignette { opacity: 0.3; }
 .stage {
   position: relative;
   z-index: 2;
+  overflow-x: hidden;
+  overflow-x: clip;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -464,7 +471,7 @@ body.brighten .jar-halo { animation-duration: 2.6s; }
 
 .modal-card {
   position: relative;
-  width: min(94vw, 440px);
+  width: min(100%, 440px);
   max-height: 92dvh;
   overflow-y: auto;
   padding: 30px 28px 24px;
@@ -677,10 +684,12 @@ body.brighten .jar-halo { animation-duration: 2.6s; }
 /* honeypot — invisible to humans */
 .hp-field {
   position: absolute;
-  left: -9999px; top: -9999px;
+  left: 0; top: 0;
   width: 1px; height: 1px;
   overflow: hidden;
   opacity: 0;
+  clip-path: inset(50%);
+  pointer-events: none;
 }
 
 /* reader */
@@ -701,6 +710,8 @@ body.brighten .jar-halo { animation-duration: 2.6s; }
 .collection {
   position: relative;
   z-index: 2;
+  overflow-x: hidden;
+  overflow-x: clip;
   max-width: 1120px;
   margin: 0 auto;
   padding: clamp(18px, 4vh, 40px) 20px 90px;
@@ -951,7 +962,7 @@ body.brighten .jar-halo { animation-duration: 2.6s; }
 }
 
 .admin-sheet {
-  width: min(94vw, 680px);
+  width: min(100%, 680px);
   max-height: 92dvh;
   overflow-y: auto;
   padding: 26px 24px 20px;
