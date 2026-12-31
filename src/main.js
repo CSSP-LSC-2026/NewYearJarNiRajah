@@ -50,7 +50,6 @@ const flyLabel = $('flyLabel')
 const countLabel = $('countLabel')
 const heroTitle = $('heroTitle')
 const heroSub = $('heroSub')
-const stageHint = $('stageHint')
 const countdownBlock = $('countdownBlock')
 const stageView = $('stageView')
 const collectionView = $('collectionView')
@@ -93,7 +92,7 @@ function updateCounter() {
   const num = `<span class="count-num">${n}</span>`
   if (stageMode === 'pre') countLabel.innerHTML = `${num} little light${n === 1 ? '' : 's'} inside the jar`
   else if (stageMode === 'post-unopened') countLabel.innerHTML = `${num} wish${n === 1 ? '' : 'es'} are waiting inside`
-  else countLabel.innerHTML = `${num} wish${n === 1 ? '' : 'es'} became light in the night sky`
+  else countLabel.innerHTML = `${num} wish${n === 1 ? '' : 'es'} in the sky`
 }
 
 /* ------------------------------ jar sync ------------------------------ */
@@ -126,11 +125,10 @@ function setStageMode(mode) {
   if (mode === 'pre') {
     countdownBlock.classList.remove('hidden', 'fading')
     swapText(heroTitle, 'A Little Light for the Year Ahead.')
-    heroSub.innerHTML = 'Each firefly inside carries a wish someone wished for 2026.<br />Tap one to read it.'
+    heroSub.innerHTML = 'Tap a firefly to read its wish.'
     releaseBtn.classList.remove('hidden')
     openBtn.classList.add('hidden')
     exploreBtn.classList.add('hidden')
-    stageHint.classList.remove('hidden')
     jarSvg.classList.remove('lid-open')
     document.body.classList.remove('brighten')
     if (!jarHasFlies) { engine.gatherIntoJar(store.visible()); jarHasFlies = true }
@@ -142,7 +140,6 @@ function setStageMode(mode) {
     releaseBtn2.classList.add('hidden')
     openBtn.classList.remove('hidden')
     exploreBtn.classList.add('hidden')
-    stageHint.classList.add('hidden')
     jarSvg.classList.remove('lid-open')
     document.body.classList.remove('brighten')
     if (!jarHasFlies) { engine.gatherIntoJar(store.visible()); jarHasFlies = true }
@@ -150,12 +147,11 @@ function setStageMode(mode) {
     // post-opened
     countdownBlock.classList.add('hidden')
     swapText(heroTitle, 'The jar has opened.')
-    swapText(heroSub, 'Every wish inside became light in the night sky. Open the collection to read them all.')
+    swapText(heroSub, 'Tap Explore to read them all.')
     releaseBtn.classList.add('hidden')
     releaseBtn2.classList.remove('hidden')
     openBtn.classList.add('hidden')
     exploreBtn.classList.remove('hidden')
-    stageHint.classList.add('hidden')
     jarSvg.classList.add('lid-open')
     document.body.classList.add('brighten')
     if (jarHasFlies) { engine.burst(); jarHasFlies = false }
@@ -294,7 +290,7 @@ function renderCollection() {
     : all
 
   $('collectionCount').innerHTML =
-    `<strong>${all.length}</strong> wish${all.length === 1 ? '' : 'es'} gathered throughout 2026`
+    `<strong>${all.length}</strong> wish${all.length === 1 ? '' : 'es'} from 2026`
 
   const grid = $('wishGrid')
   grid.innerHTML = list.map((w, i) => {
@@ -366,6 +362,8 @@ function stopSong() {
 function mountSong(container, url) {
   if (!container) return
   container.innerHTML = ''
+  try { activeController?.pause() } catch { /* already gone */ }
+  activeController = null
   const parts = spotifyParts(url)
   if (!parts) return
   const token = ++songToken
@@ -373,8 +371,21 @@ function mountSong(container, url) {
   el.className = 'spotify-embed'
   container.appendChild(el)
 
+  // A little tap-to-play pill; it disappears once Spotify says it is playing.
+  const hint = document.createElement('button')
+  hint.type = 'button'
+  hint.className = 'song-tap'
+  hint.textContent = '\u266a Tap to play'
+  container.appendChild(hint)
+  const hideHint = () => hint.remove()
+  hint.addEventListener('click', () => {
+    try { activeController?.play() } catch { /* the player's own button still works */ }
+    setTimeout(hideHint, 700)
+  })
+
   const fallback = () => {
     if (token !== songToken || !el.isConnected) return
+    hideHint()
     el.innerHTML = `<iframe title="Spotify preview" src="https://open.spotify.com/embed/${parts.type}/${parts.id}?utm_source=generator&theme=0" width="100%" height="80" frameborder="0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>`
   }
   const timer = setTimeout(fallback, 3500)
@@ -390,13 +401,22 @@ function mountSong(container, url) {
           (controller) => {
             if (token !== songToken) { try { controller.pause() } catch {} return }
             activeController = controller
-            try { controller.play() } catch { /* the player controls still work */ }
+            try { controller.play() } catch { /* tap pill / player controls remain */ }
+            try {
+              controller.addListener?.('playback_update', (e) => {
+                if (token === songToken && e?.data && e.data.isPaused === false) hideHint()
+              })
+            } catch { /* older API without listeners */ }
           },
         )
       } catch { fallback() }
     })
     .catch(() => { clearTimeout(timer); fallback() })
 }
+
+// Warm up the Spotify player early, so the click that picks a firefly
+// can start its song right away instead of waiting on the script.
+setTimeout(() => { loadSpotifyApi().catch(() => {}) }, 1500)
 
 /* reader modal */
 const readerModal = $('readerModal')
@@ -562,7 +582,7 @@ function openWishPop(wishId, cx, cy) {
   wishPop.classList.toggle('below', cy < 230)
   wishPop.classList.remove('hidden')
   if (w.spotifyUrl) mountSong($('wishPopSong'), w.spotifyUrl)
-  engine.celebrateAt(cx, cy, 9)
+  engine.celebrateAt(cx, cy, 5)
   twinkle(false, true)
 }
 
@@ -610,12 +630,6 @@ jarWrap.addEventListener('pointerleave', () => {
   hoverWishId = null
   engine.hoverId = null
 })
-
-/* Your hand leaves a dusting of tiny stars wherever it wanders. */
-window.addEventListener('pointermove', (e) => {
-  if (e.target.closest?.('button, input, textarea, a, .wish-note, .modal-card, .admin, .wish-pop')) return
-  engine.trailAt(e.clientX, e.clientY)
-}, { passive: true })
 
 jarWrap.addEventListener('click', (e) => {
   if (view !== 'stage') return
@@ -753,17 +767,17 @@ function setGateMode(mode) {
   const title = $('gateTitle'), sub = $('gateSub'), btn = $('gateBtn'), forgot = $('gateForgot')
   if (mode === 'unlock') {
     title.textContent = 'Welcome back, keeper'
-    sub.textContent = 'Enter your passcode to open the jar\u2019s little ledger.'
+    sub.textContent = 'Enter your passcode.'
     btn.textContent = 'Unlock'
     forgot.classList.remove('hidden')
   } else if (mode === 'change') {
     title.textContent = 'Set a new passcode'
-    sub.textContent = 'Choose something short you\u2019ll remember.'
+    sub.textContent = 'Pick a new one.'
     btn.textContent = 'Save new passcode'
     forgot.classList.add('hidden')
   } else {
     title.textContent = 'First time here? Set a passcode'
-    sub.textContent = 'Pick a short passcode to keep the jar. You\u2019ll use it to come back in.'
+    sub.textContent = 'Choose a passcode for next time.'
     btn.textContent = 'Set passcode & enter'
     forgot.classList.add('hidden')
   }
@@ -911,7 +925,6 @@ function goLive() {
   localStorage.setItem(LS_FORCE, '0')
   location.href = `${location.pathname}?preview=live`
 }
-$('preview2027Btn').addEventListener('click', goPreview2027)
 $('adminPreviewBtn').addEventListener('click', goPreview2027)
 $('adminLiveBtn').addEventListener('click', goLive)
 $('adminForgetBtn').addEventListener('click', () => {

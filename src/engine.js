@@ -137,7 +137,7 @@ export class JarEngine {
   }
 
   _seedSky() {
-    const starCount = Math.min(150, Math.floor((this.W * this.H) / 11500))
+    const starCount = Math.min(110, Math.floor((this.W * this.H) / 14000))
     this.stars = Array.from({ length: starCount }, () => ({
       x: Math.random() * this.W,
       y: Math.random() * this.H * 0.92,
@@ -146,7 +146,7 @@ export class JarEngine {
       speed: rand(0.3, 1.1),
       warm: Math.random() < 0.3,
     }))
-    this.dust = Array.from({ length: 34 }, () => ({
+    this.dust = Array.from({ length: 12 }, () => ({
       x: Math.random() * this.W,
       y: Math.random() * this.H,
       r: rand(0.8, 2.4),
@@ -446,7 +446,7 @@ export class JarEngine {
 
     // stars — quiet and faint
     for (const s of this.stars) {
-      const a = 0.12 + 0.34 * (0.5 + 0.5 * Math.sin(t * 0.001 * s.speed + s.phase))
+      const a = 0.08 + 0.24 * (0.5 + 0.5 * Math.sin(t * 0.001 * s.speed + s.phase))
       ctx.globalAlpha = a
       ctx.fillStyle = s.warm ? '#ffe6b0' : '#dbe7ff'
       ctx.beginPath()
@@ -461,7 +461,7 @@ export class JarEngine {
       d.y += d.vy * dt
       if (d.x < -6) d.x = this.W + 6; if (d.x > this.W + 6) d.x = -6
       if (d.y < -6) d.y = this.H + 6; if (d.y > this.H + 6) d.y = -6
-      ctx.globalAlpha = 0.04 + 0.05 * (0.5 + 0.5 * Math.sin(t * 0.001 + d.phase))
+      ctx.globalAlpha = 0.02 + 0.03 * (0.5 + 0.5 * Math.sin(t * 0.001 + d.phase))
       ctx.fillStyle = '#ffdf9e'
       ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, TAU); ctx.fill()
     }

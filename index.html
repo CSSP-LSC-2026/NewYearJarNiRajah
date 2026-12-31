@@ -30,14 +30,14 @@
         <span class="cd-sep">:</span>
         <div class="cd-unit"><span id="cdSecs" class="cd-num">00</span><span class="cd-label">Seconds</span></div>
       </div>
-      <p class="countdown-caption">Every little light carries a hope. How many will we gather before the year ends?</p>
-      <p class="countdown-sub">until January 1, 2027 &middot; Philippine Time (UTC+8)</p>
+      <p class="countdown-caption">Every little light carries a hope.</p>
+      <p class="countdown-sub">until Jan 1, 2027 &middot; PH Time</p>
     </header>
 
     <!-- ============ JAR STAGE ============ -->
     <main id="stageView" class="stage">
       <h1 id="heroTitle" class="hero-title">A Little Light for the Year Ahead.</h1>
-      <p id="heroSub" class="hero-sub">Each firefly inside carries a wish someone wished for 2026.<br />Tap one to read it.</p>
+      <p id="heroSub" class="hero-sub">Tap a firefly to read its wish.</p>
 
 
       <div id="jarWrap" class="jar-wrap" aria-label="The wishing jar. Click a firefly inside to read its wish.">
@@ -147,7 +147,6 @@
           <span class="btn-sparkle" aria-hidden="true">&#10038;</span> Release a Wish
         </button>
       </div>
-      <p id="stageHint" class="stage-hint">Tap a firefly to read the wish it carries</p>
     </main>
 
     <!-- floating wish card (opened from a firefly) -->
@@ -164,13 +163,13 @@
       <button id="backToJarBtn" class="btn-ghost small" type="button">&larr; Return to the Jar</button>
       <h2 class="collection-title">All the Little Things We Hoped For.</h2>
       <p id="collectionCount" class="collection-count"></p>
-      <p class="collection-sub">Every note below was carried into the jar by a firefly during 2026. Tap one to hold it closer.</p>
+      <p class="collection-sub">Tap a note to read it.</p>
       <div class="collection-tools">
         <input id="wishSearch" type="search" placeholder="Search a name, or a hope&hellip;" aria-label="Search wishes" />
         <button id="shuffleBtn" class="btn-ghost small" type="button">Scatter them again</button>
       </div>
       <div id="wishGrid" class="wish-grid"></div>
-      <p id="collectionEmpty" class="collection-empty hidden">No wishes match that search &mdash; try another word.</p>
+      <p id="collectionEmpty" class="collection-empty hidden">Nothing found.</p>
     </section>
 
     <!-- ============ FOOTER ============ -->
@@ -181,7 +180,6 @@
         <button id="soundToggle" class="footer-btn" type="button" aria-pressed="false" title="Toggle ambient sound">
           <span class="sound-dot" aria-hidden="true"></span><span id="soundLabel">Sound off</span>
         </button>
-        <button id="preview2027Btn" class="footer-btn" type="button" title="Preview how the site changes on January 1, 2027">Preview 2027</button>
         <button id="adminBtn" class="footer-btn" type="button">Admin</button>
       </div>
     </footer>
@@ -192,7 +190,7 @@
         <button id="wishModalClose" class="pop-close" type="button" aria-label="Close">&times;</button>
         <p class="modal-eyebrow">A Jar Full of Wishes</p>
         <h3 id="wishModalTitle" class="modal-title">Leave a little light</h3>
-        <p class="modal-sub">Write a wish for 2026 and watch it become a firefly inside the jar.</p>
+        <p class="modal-sub">Your wish becomes a firefly.</p>
         <form id="wishForm" novalidate>
           <label class="field-label" for="nameInput">Your name, or a nickname</label>
           <div class="field-wrap">
@@ -222,7 +220,7 @@
           <div class="field-wrap">
             <input id="spotifyInput" type="url" inputmode="url" autocomplete="off" placeholder="Paste a Spotify song link&hellip;" />
           </div>
-          <p class="field-hint">When a visitor finds your firefly, your song starts to play.</p>
+          <p class="field-hint">Plays when someone finds your firefly.</p>
           <!-- honeypot: real visitors never see this -->
           <div class="hp-field" aria-hidden="true">
             <label>Leave this empty<input id="hpField" type="text" tabindex="-1" autocomplete="off" /></label>
@@ -231,7 +229,7 @@
           <button id="submitWishBtn" class="btn-primary wide" type="submit">
             <span class="btn-sparkle" aria-hidden="true">&#10038;</span> Release it into the jar
           </button>
-          <p class="modal-fine">Your wish will glow in the jar for everyone to find. Please keep it kind.</p>
+          <p class="modal-fine">Please keep it kind.</p>
         </form>
       </div>
     </div>
@@ -266,7 +264,7 @@
         <!-- first visit: set a passcode. after that: just unlock -->
         <div id="adminGate" class="admin-gate">
           <h3 id="gateTitle" class="gate-title">First time here? Set a passcode</h3>
-          <p id="gateSub" class="gate-sub">Pick a short passcode to keep the jar. You&rsquo;ll use it to come back in.</p>
+          <p id="gateSub" class="gate-sub">Choose a passcode for next time.</p>
           <form id="gateForm">
             <div class="field-wrap">
               <input id="gateInput" type="password" autocomplete="current-password" placeholder="Passcode" />
@@ -285,7 +283,7 @@
             <p id="dbStatus" class="admin-note"></p>
             <button id="dbSyncBtn" class="btn-ghost small" type="button">Sync now</button>
           </div>
-          <p class="admin-tip">Tip: use this same passcode as <code>ADMIN_PASSCODE</code> in Cloudflare Pages, and moderating here updates Neon too.</p>
+          <p class="admin-tip">Use this passcode as <code>ADMIN_PASSCODE</code> on Cloudflare to sync moderation with Neon.</p>
 
           <h3 class="admin-h">New Year preview</h3>
           <div class="admin-row">
