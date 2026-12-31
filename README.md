@@ -63,7 +63,7 @@ Then set these **environment variables** (Settings → Environment variables, fo
 | Variable         | Value                                                        |
 |------------------|--------------------------------------------------------------|
 | `DATABASE_URL`   | your Neon connection string                                  |
-| `ADMIN_PASSCODE` | the passcode you set on your first Admin visit (moderation API) |
+| `ADMIN_PASSCODE` | optional legacy passcode — only used until you set one on the Admin page (which stores it, hashed, in Neon) |
 
 Redeploy after adding variables. The frontend calls `GET/POST /api/wishes`
 (Cloudflare Pages Functions in [`functions/`](functions/), powered by
@@ -80,9 +80,9 @@ npm run build && npm run dev:cf  # serves dist + Functions on http://localhost:8
 
 - Footer → **Preview 2027** (or open `?preview=2027`) — shows the first-visit-after-New-Year
   closed jar with *Open the Jar*.
-- **Admin → Keeper of the Jar** (footer → Admin; on your first visit it asks you to set a passcode —
-  use that same passcode as `ADMIN_PASSCODE` on Cloudflare so moderation
-  updates Neon too) → *Replay the midnight opening* plays the full cinematic
+- **Admin → Keeper of the Jar** (footer → Admin; the very first visit on *any* device
+  sets the one passcode — it's stored hashed in Neon, then every device/browser just
+  unlocks with it; a second device can never set a different one) → *Replay the midnight opening* plays the full cinematic
   lid-open burst on demand; *Back to live date* returns to the real PHT clock.
 - Moderation: hide/show/delete wishes (held spam is quarantined for review), export/import
   CSV + JSON, and check the live Neon connection status.
@@ -94,8 +94,11 @@ npm run build && npm run dev:cf  # serves dist + Functions on http://localhost:8
 - Spam heuristics (URL-like text, blocklist) → wish is `held` and only visible in Admin.
 - Honeypot field + minimum-fill-time check, duplicate-wish rejection, and throttling
   (client 15s, API per-IP best-effort).
-- Admin moderation API (`PATCH/DELETE /api/admin/wishes/:id`) requires the `x-admin-passcode`
-  header to match `ADMIN_PASSCODE`.
+- Admin passcode (`/api/admin/auth`): set once in Neon (`admin_settings`, PBKDF2-hashed),
+  verified server-side on every device; changing it requires the current passcode.
+  The moderation API (`PATCH/DELETE /api/admin/wishes/:id`) checks the `x-admin-passcode`
+  header against that stored passcode (the `ADMIN_PASSCODE` env value is only a fallback
+  until one is set in Neon).
 
 ## How the date magic works
 
@@ -115,6 +118,7 @@ src/engine.js           stars/dust, jar fireflies, entering-flight, the burst
 src/store.js            persistence, sanitizing, Neon sync (localStorage fallback)
 src/main.js             countdown (PHT), modes, midnight ceremony, admin, sound
 functions/api/wishes.js         GET/POST wishes (Neon)
+functions/api/admin/auth.js         passcode set-once/verify/change (Neon)
 functions/api/admin/wishes/[id].js  PATCH/DELETE moderation
 db/schema.sql           Neon table (jar starts empty)
 wrangler.toml           Cloudflare Pages config

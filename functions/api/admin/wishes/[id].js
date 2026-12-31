@@ -2,10 +2,13 @@
 /*  Cloudflare Pages Function — jar moderation (passcode protected)     */
 /*  PATCH  /api/admin/wishes/:id  { status: visible|hidden|held }       */
 /*  DELETE /api/admin/wishes/:id                                        */
-/*  Requires DATABASE_URL + ADMIN_PASSCODE environment variables.       */
+/*  The passcode is the one set on the Admin page (stored hashed in     */
+/*  Neon — see functions/_lib/adminAuth.js); the legacy ADMIN_PASSCODE  */
+/*  env value still works until a passcode is set in Neon.              */
 /* ------------------------------------------------------------------ */
 
 import { neon } from '@neondatabase/serverless'
+import { checkPasscode } from '../../../_lib/adminAuth.js'
 
 const json = (body, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -13,10 +16,12 @@ const json = (body, status = 200) =>
     headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
   })
 
-function authorized({ env, request }) {
-  const expected = env.ADMIN_PASSCODE
-  if (!expected) return false
-  return request.headers.get('x-admin-passcode') === expected
+async function authorized({ env, request }) {
+  try {
+    return await checkPasscode(env, request.headers.get('x-admin-passcode') || '')
+  } catch {
+    return false
+  }
 }
 
 function getSql(env) {
@@ -26,7 +31,7 @@ function getSql(env) {
 }
 
 export async function onRequestPatch(context) {
-  if (!authorized(context)) return json({ error: 'unauthorized' }, 401)
+  if (!(await authorized(context))) return json({ error: 'unauthorized' }, 401)
   const id = context.params.id
   let payload
   try {
@@ -58,7 +63,7 @@ export async function onRequestPatch(context) {
 }
 
 export async function onRequestDelete(context) {
-  if (!authorized(context)) return json({ error: 'unauthorized' }, 401)
+  if (!(await authorized(context))) return json({ error: 'unauthorized' }, 401)
   const id = context.params.id
   try {
     const sql = getSql(context.env)

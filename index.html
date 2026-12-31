@@ -261,10 +261,10 @@
           <button id="adminClose" class="btn-ghost small" type="button">Close</button>
         </div>
 
-        <!-- first visit: set a passcode. after that: just unlock -->
+        <!-- first time anywhere: set the one passcode. after that: just unlock -->
         <div id="adminGate" class="admin-gate">
           <h3 id="gateTitle" class="gate-title">First time here? Set a passcode</h3>
-          <p id="gateSub" class="gate-sub">Choose a passcode for next time.</p>
+          <p id="gateSub" class="gate-sub">This one passcode will unlock the jar on every device.</p>
           <form id="gateForm">
             <div class="field-wrap">
               <input id="gateInput" type="password" autocomplete="current-password" placeholder="Passcode" />
@@ -283,7 +283,7 @@
             <p id="dbStatus" class="admin-note"></p>
             <button id="dbSyncBtn" class="btn-ghost small" type="button">Sync now</button>
           </div>
-          <p class="admin-tip">Use this passcode as <code>ADMIN_PASSCODE</code> on Cloudflare to sync moderation with Neon.</p>
+          <p class="admin-tip">One passcode for the whole jar — set once, it unlocks Admin on every device.</p>
 
           <h3 class="admin-h">New Year preview</h3>
           <div class="admin-row">
