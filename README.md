@@ -41,7 +41,8 @@ full experience (including the 2027 reveal) can be explored.
 ### 1. Create the Neon database
 1. Create a project at [neon.tech](https://neon.tech) (any region; `Asia/Singapore` is closest).
 2. Open the **SQL Editor** and run [`db/schema.sql`](db/schema.sql) once — it creates the
-   `wishes` table and seeds the jar's first 16 lights.
+   `wishes` table. The jar starts empty; only real visitor wishes glow inside it.
+   (Re-running the script also deletes any old sample wishes from earlier builds.)
 3. Copy the connection string (Dashboard → Connection string), e.g.
    `postgresql://user:pass@ep-….aws-ap-southeast-1.aws.neon.tech/neondb?sslmode=require`.
 
@@ -115,7 +116,7 @@ src/store.js            persistence, sanitizing, Neon sync (localStorage fallbac
 src/main.js             countdown (PHT), modes, midnight ceremony, admin, sound
 functions/api/wishes.js         GET/POST wishes (Neon)
 functions/api/admin/wishes/[id].js  PATCH/DELETE moderation
-db/schema.sql           Neon table + seed wishes
+db/schema.sql           Neon table (jar starts empty)
 wrangler.toml           Cloudflare Pages config
 ```
 

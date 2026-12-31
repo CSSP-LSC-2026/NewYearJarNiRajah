@@ -12,39 +12,15 @@ const LS_LAST_SUBMIT = 'ajar_last_submit_v1'
 export const NAME_MAX = 24
 export const WISH_MAX = 140
 
-/** The opening lights of the jar — also seeded into Neon via db/schema.sql. */
-export const SEED_WISHES = [
-  { id: 'seed-001', name: 'Rajah', wish: 'That this year, I finally believe my own light is enough — and share it bravely.', createdAt: '2026-01-03T21:14:00+08:00', status: 'visible', source: 'seed' },
-  { id: 'seed-002', name: 'Maria Clara S.', wish: "For Mama's health to stay strong, and for our whole family to eat together every Sunday.", createdAt: '2026-01-19T20:02:00+08:00', status: 'visible', source: 'seed' },
-  { id: 'seed-003', name: 'Jose Miguel', wish: 'To pass my boards this year and make my parents proud beyond words.', createdAt: '2026-02-08T19:40:00+08:00', status: 'visible', source: 'seed' },
-  { id: 'seed-004', name: 'Aira', wish: 'One slow trip to the sea, just to hear the waves and remember to breathe.', createdAt: '2026-03-02T22:11:00+08:00', status: 'visible', source: 'seed' },
-  { id: 'seed-005', name: 'Kuya Dan', wish: 'More work, steady pay, and time to watch my daughter grow up.', createdAt: '2026-03-27T18:25:00+08:00', status: 'visible', source: 'seed' },
-  { id: 'seed-006', name: 'Sofia R.', wish: 'To finish my thesis without losing my joy — and to graduate with everyone I love there.', createdAt: '2026-04-14T23:31:00+08:00', status: 'visible', source: 'seed' },
-  { id: 'seed-007', name: 'Lolo Ben', wish: 'That my apos visit more often this year. The house is quiet without their laughter.', createdAt: '2026-05-06T20:48:00+08:00', status: 'visible', source: 'seed' },
-  { id: 'seed-008', name: 'Jen', wish: 'Courage to start over, gently. New city, new work, same heart.', createdAt: '2026-06-11T21:57:00+08:00', status: 'visible', source: 'seed' },
-  { id: 'seed-009', name: 'Marco D.', wish: 'To learn guitar well enough to play one full song for someone special.', createdAt: '2026-07-23T19:19:00+08:00', status: 'visible', source: 'seed' },
-  { id: 'seed-010', name: 'Ate Rica', wish: 'A home of our own by December. Kahit maliit, basta atin.', createdAt: '2026-08-15T20:36:00+08:00', status: 'visible', source: 'seed' },
-  { id: 'seed-011', name: 'Paolo', wish: 'For the courage to say sorry and I love you more often.', createdAt: '2026-09-09T22:08:00+08:00', status: 'visible', source: 'seed' },
-  { id: 'seed-012', name: 'Bea L.', wish: 'To read twelve books, plant a garden, and keep every promise I make to myself.', createdAt: '2026-09-28T21:44:00+08:00', status: 'visible', source: 'seed' },
-  { id: 'seed-013', name: 'Ninong Tony', wish: 'Good harvest this year, and rain exactly when the earth is thirsty.', createdAt: '2026-10-17T18:52:00+08:00', status: 'visible', source: 'seed' },
-  { id: 'seed-014', name: 'Clara W.', wish: "That my little brother's scholarship comes through — he deserves the world.", createdAt: '2026-11-08T20:27:00+08:00', status: 'visible', source: 'seed' },
-  { id: 'seed-015', name: 'Jeboy', wish: 'To be kinder to myself. Less self-doubt, more small wins.', createdAt: '2026-11-29T23:05:00+08:00', status: 'visible', source: 'seed' },
-  { id: 'seed-016', name: 'Althea', wish: 'For every student who feels lost this year: may you find one person who believes in you.', createdAt: '2026-12-24T21:59:00+08:00', status: 'visible', source: 'seed' },
-]
-
-/* Each seed light glows in its own color; a few carry a song. */
-const SEED_COLORS = ['#ffd166', '#ffb59e', '#ffafcc', '#a7e8bd', '#a5d8ff', '#cdb4f6', '#ff9770']
-const SEED_SONGS = {
-  'seed-001': 'https://open.spotify.com/track/0VjIjW4GlUZAMYd2vXMi3b',
-  'seed-004': 'https://open.spotify.com/track/6UelLqGlWMcVH1E5c4H7lY',
-  'seed-006': 'https://open.spotify.com/track/4cktbXiXOapiLBMprHFErI',
-  'seed-009': 'https://open.spotify.com/track/0RiRZpuVRbi7oqRdSMwhQY',
-  'seed-012': 'https://open.spotify.com/track/3PfIrDoz19wz7qK7tYeu62',
+/**
+ * The jar starts empty — only real visitor wishes glow inside it.
+ * Sample wishes from older builds (source 'seed' / ids 'seed-…') are
+ * filtered out wherever they still linger: this browser's storage,
+ * the Neon API response, and imports.
+ */
+export function isSampleWish(w) {
+  return !w || w.source === 'seed' || String(w.id || '').startsWith('seed-')
 }
-SEED_WISHES.forEach((w, i) => {
-  w.color = SEED_COLORS[i % SEED_COLORS.length]
-  w.spotifyUrl = SEED_SONGS[w.id] || null
-})
 
 /* ----------------------------- helpers ----------------------------- */
 
@@ -138,12 +114,16 @@ class WishStore {
       const raw = localStorage.getItem(LS_WISHES)
       if (raw) {
         const parsed = JSON.parse(raw)
-        if (Array.isArray(parsed) && parsed.length) return parsed
+        if (Array.isArray(parsed)) {
+          // Drop any old sample wishes; an empty jar is the correct start.
+          const clean = parsed.filter((w) => w && w.wish && !isSampleWish(w))
+          if (clean.length !== parsed.length) this._save(clean)
+          return clean
+        }
       }
-    } catch { /* corrupted storage falls back to seeds */ }
-    const seeds = SEED_WISHES.map((w) => ({ ...w }))
-    this._save(seeds)
-    return seeds
+    } catch { /* corrupted storage simply starts with an empty jar */ }
+    this._save([])
+    return []
   }
 
   _save(list = this.wishes) {
@@ -213,7 +193,7 @@ class WishStore {
 
   /** Adopt the server's canonical row (e.g. it may mark a wish held). */
   adoptRemote(row) {
-    if (!row?.id) return
+    if (!row?.id || isSampleWish(row)) return
     const clean = mapRow(row)
     const i = this.wishes.findIndex((w) => w.id === clean.id)
     if (i >= 0) this.wishes[i] = clean
@@ -264,12 +244,12 @@ class WishStore {
         this.dbMode = 'local'
         return false
       }
-      const remote = data.wishes.map(mapRow).filter((w) => w.wish)
+      const remote = data.wishes.map(mapRow).filter((w) => w.wish && !isSampleWish(w))
       if (remote.length) {
         // Neon is the shared truth; keep only local "web" wishes that
         // have not reached the database yet (e.g. added offline).
         const remoteIds = new Set(remote.map((w) => w.id))
-        const pending = this.wishes.filter((w) => w.source === 'web' && !remoteIds.has(w.id))
+        const pending = this.wishes.filter((w) => w.source === 'web' && !isSampleWish(w) && !remoteIds.has(w.id))
         this.wishes = [...remote, ...pending]
           .sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt))
         this._save()
@@ -332,7 +312,7 @@ class WishStore {
     if (!Array.isArray(list)) return 0
     let added = 0
     for (const r of list) {
-      if (!r || !r.wish || this.byId(r.id)) continue
+      if (!r || !r.wish || isSampleWish(r) || this.byId(r.id)) continue
       const entry = {
         id: String(r.id || uid()),
         name: sanitize(r.name, NAME_MAX) || 'A friend',
