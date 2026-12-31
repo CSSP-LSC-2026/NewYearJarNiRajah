@@ -60,6 +60,8 @@ export async function onRequestGet({ env }) {
       SELECT id, name, wish, created_at, status, source, color, spotify_url
       FROM wishes
       WHERE status = 'visible'
+        AND source <> 'seed'
+        AND id NOT LIKE 'seed-%'
       ORDER BY created_at ASC
       LIMIT 2000`
     return json({

@@ -106,6 +106,7 @@ store.onChange(() => {
   if (jarHasFlies && !holdJarSync) syncJarFiltered()
   if (view === 'collection') renderCollection()
   if (!adminView.classList.contains('hidden')) renderAdmin()
+  preloadSongHosts() // keep the hidden song players warm (no-op if none exist yet)
 })
 
 /* --------------------------- stage modes --------------------------- */
@@ -320,14 +321,31 @@ $('shuffleBtn').addEventListener('click', () => { shuffleSeed = Date.now() % 100
 $('backToJarBtn').addEventListener('click', showStage)
 
 /* ------------------------------ Spotify playback ------------------------------ */
-/* Clicking a firefly that carries a song mounts Spotify's official    */
-/* Embed IFrame player and calls play() from that click, so the song   */
-/* starts right away. Closing the card pauses it. If the IFrame API    */
-/* is blocked, we fall back to the standard embed player.              */
+/* Pressing a firefly (or a collection note) IS the play signal. A Spotify
+   player is pre-loaded inside each card, so mountSong() — called
+   synchronously from that very press — can load the wish's song and call
+   play() in the same tick. Browsers only allow sound right after a real
+   press, which is exactly why the player waits warm and hidden: no extra
+   button, the press itself starts the song. Closing a card pauses it.   */
 
 let spotifyApiPromise = null
 let activeController = null
 let songToken = 0
+
+/* Placeholder track used only to warm the hidden players at page load.
+   It is never played and never seen — the cards stay shut until a press. */
+const SPOTIFY_WARM_URI = 'spotify:track:0VjIjW4GlUZAMYd2vXMi3b'
+
+/* One persistent player per card (firefly pop card + collection reader),
+   kept alive across opens so every press after the first can play
+   instantly, inside the click itself. */
+const songHosts = new Map()
+function songHost(container) {
+  if (!songHosts.has(container)) {
+    songHosts.set(container, { el: null, controller: null, ready: false, creating: false, want: null, fallback: false })
+  }
+  return songHosts.get(container)
+}
 
 function loadSpotifyApi() {
   if (window.Spotify?.createController) return Promise.resolve(window.Spotify)
@@ -338,79 +356,124 @@ function loadSpotifyApi() {
     const s = document.createElement('script')
     s.src = 'https://open.spotify.com/embed/iframe-api/v1'
     s.async = true
-    s.onerror = () => reject(new Error('spotify api blocked'))
+    s.onerror = () => { spotifyApiPromise = null; reject(new Error('spotify api blocked')) }
     document.head.appendChild(s)
-    setTimeout(() => reject(new Error('spotify api timeout')), 6000)
+    setTimeout(() => { spotifyApiPromise = null; reject(new Error('spotify api timeout')) }, 6000)
   })
   return spotifyApiPromise
 }
 
-function stopSong() {
-  songToken++
+function pauseActiveSong() {
   try { activeController?.pause() } catch { /* already gone */ }
   activeController = null
-  const a = $('wishPopSong'); if (a) a.innerHTML = ''
-  const b = $('readerSong'); if (b) b.innerHTML = ''
+}
+
+function stopSong() {
+  songToken++
+  pauseActiveSong()
+  // Keep the warm players mounted (hidden) for the next press — pause only.
+  document.querySelectorAll('.wish-pop-song, .reader-song').forEach((el) => el.classList.remove('song-on'))
+}
+
+function loadUriInto(controller, uri) {
+  try {
+    if (typeof controller.loadEntity === 'function') controller.loadEntity(uri)
+    else if (typeof controller.loadUri === 'function') controller.loadUri(uri)
+    else if (typeof controller.load === 'function') controller.load(uri)
+  } catch { /* the player's own controls still work */ }
+}
+
+/* Load the song and press play — called from inside the firefly press. */
+function playController(controller, token, uri) {
+  activeController = controller
+  if (uri) loadUriInto(controller, uri)
+  try { controller.play() } catch { /* retries below */ }
+  // The embed sometimes needs a moment to finish loading the track before
+  // play() sticks; retry twice while the press is still warm.
+  for (const ms of [350, 900]) {
+    setTimeout(() => {
+      if (token === songToken && activeController === controller) {
+        try { controller.play() } catch { /* ignore */ }
+      }
+    }, ms)
+  }
+}
+
+/* Make sure a card's player exists. With `play` given, start that song as
+   soon as the player is ready; without it, just warm the player silently. */
+function ensureHostPlayer(container, play = null) {
+  const host = songHost(container)
+  if (host.fallback) { container.innerHTML = ''; host.el = null; host.fallback = false }
+  if (host.controller && host.ready) {
+    if (play) playController(host.controller, play.token, play.uri)
+    return
+  }
+  if (play) host.want = play
+  if (host.creating) return
+  if (!host.el) {
+    const el = document.createElement('div')
+    el.className = 'spotify-embed'
+    container.appendChild(el)
+    host.el = el
+  }
+  host.creating = true
+  loadSpotifyApi()
+    .then((api) => {
+      try {
+        api.createController(
+          host.el,
+          { width: '100%', height: 80, uri: play?.uri || SPOTIFY_WARM_URI },
+          (controller) => {
+            host.creating = false
+            host.controller = controller
+            host.ready = true
+            const want = host.want
+            host.want = null
+            if (want && want.token === songToken) playController(controller, want.token, want.uri)
+            else { try { controller.pause() } catch { /* warming only — stay silent */ } }
+          },
+        )
+      } catch {
+        host.creating = false
+        mountFallback(container, host)
+      }
+    })
+    .catch(() => {
+      host.creating = false
+      mountFallback(container, host)
+    })
+}
+
+/* Plain embed iframe, used only when Spotify's IFrame API is blocked. */
+function mountFallback(container, host) {
+  const want = host.want
+  host.want = null
+  if (!want || want.token !== songToken || !container.classList.contains('song-on')) return
+  const parts = spotifyParts(want.uri)
+  if (!parts || !host.el) return
+  host.fallback = true
+  host.el.innerHTML = `<iframe title="Spotify preview" src="https://open.spotify.com/embed/${parts.type}/${parts.id}?utm_source=generator&theme=0" width="100%" height="80" frameborder="0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>`
 }
 
 function mountSong(container, url) {
   if (!container) return
-  container.innerHTML = ''
-  try { activeController?.pause() } catch { /* already gone */ }
-  activeController = null
   const parts = spotifyParts(url)
-  if (!parts) return
+  if (!parts) { container.classList.remove('song-on'); return }
   const token = ++songToken
-  const el = document.createElement('div')
-  el.className = 'spotify-embed'
-  container.appendChild(el)
-
-  // A little tap-to-play pill; it disappears once Spotify says it is playing.
-  const hint = document.createElement('button')
-  hint.type = 'button'
-  hint.className = 'song-tap'
-  hint.textContent = '\u266a Tap to play'
-  container.appendChild(hint)
-  const hideHint = () => hint.remove()
-  hint.addEventListener('click', () => {
-    try { activeController?.play() } catch { /* the player's own button still works */ }
-    setTimeout(hideHint, 700)
-  })
-
-  const fallback = () => {
-    if (token !== songToken || !el.isConnected) return
-    hideHint()
-    el.innerHTML = `<iframe title="Spotify preview" src="https://open.spotify.com/embed/${parts.type}/${parts.id}?utm_source=generator&theme=0" width="100%" height="80" frameborder="0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>`
-  }
-  const timer = setTimeout(fallback, 3500)
-
-  loadSpotifyApi()
-    .then((api) => {
-      clearTimeout(timer)
-      if (token !== songToken || !el.isConnected) return
-      try {
-        api.createController(
-          el,
-          { width: '100%', height: 80, uri: `spotify:${parts.type}:${parts.id}` },
-          (controller) => {
-            if (token !== songToken) { try { controller.pause() } catch {} return }
-            activeController = controller
-            try { controller.play() } catch { /* tap pill / player controls remain */ }
-            try {
-              controller.addListener?.('playback_update', (e) => {
-                if (token === songToken && e?.data && e.data.isPaused === false) hideHint()
-              })
-            } catch { /* older API without listeners */ }
-          },
-        )
-      } catch { fallback() }
-    })
-    .catch(() => { clearTimeout(timer); fallback() })
+  pauseActiveSong()
+  container.classList.add('song-on')
+  ensureHostPlayer(container, { token, uri: `spotify:${parts.type}:${parts.id}` })
 }
 
-// Warm up the Spotify player early, so the click that picks a firefly
-// can start its song right away instead of waiting on the script.
-setTimeout(() => { loadSpotifyApi().catch(() => {}) }, 1500)
+/* Warm both hidden players early (only when a song actually exists), so
+   the very first firefly press can start its song in the same tick. */
+function preloadSongHosts() {
+  if (!store.visible().some((w) => w.spotifyUrl)) return
+  for (const id of ['wishPopSong', 'readerSong']) {
+    const container = $(id)
+    if (container) ensureHostPlayer(container)
+  }
+}
 
 /* reader modal */
 const readerModal = $('readerModal')
@@ -420,6 +483,7 @@ function openReader(w) {
   $('readerDate').textContent = formatDate(w.createdAt)
   readerModal.classList.remove('hidden')
   if (w.spotifyUrl) mountSong($('readerSong'), w.spotifyUrl)
+  else stopSong()
 }
 function closeReader() { stopSong(); readerModal.classList.add('hidden') }
 $('readerClose').addEventListener('click', closeReader)
@@ -576,6 +640,7 @@ function openWishPop(wishId, cx, cy) {
   wishPop.classList.toggle('below', cy < 230)
   wishPop.classList.remove('hidden')
   if (w.spotifyUrl) mountSong($('wishPopSong'), w.spotifyUrl)
+  else stopSong() // switching to a songless firefly quiets the previous song
   engine.celebrateAt(cx, cy, 5)
   twinkle(false, true)
 }
@@ -962,10 +1027,12 @@ setStageMode(stageMode)
 tickCountdown()
 setInterval(tickCountdown, 250)
 updateCounts()
+preloadSongHosts()
 
 // Gather the shared jar from Neon (no-op fallback to local storage).
 store.syncFromApi().then(() => {
   if (!adminView.classList.contains('hidden')) renderAdmin()
   if (jarHasFlies) syncJarFiltered()
   updateCounter()
+  preloadSongHosts()
 })
