@@ -20,6 +20,16 @@ CREATE INDEX IF NOT EXISTS wishes_status_created_idx
 ALTER TABLE wishes ADD COLUMN IF NOT EXISTS color TEXT;
 ALTER TABLE wishes ADD COLUMN IF NOT EXISTS spotify_url TEXT;
 
+-- The keeper's passcode — set ONCE via the Admin page, stored here hashed
+-- (PBKDF2), and valid on every device/browser. The Pages Functions also
+-- create this table automatically if it is missing.
+CREATE TABLE IF NOT EXISTS admin_settings (
+  id         INT PRIMARY KEY,
+  pass_hash  TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 -- The jar starts empty: only real visitor wishes belong in it.
 -- Clean up any sample wishes an older version of this script seeded
 -- (also hides rows the app already filters out on its own).

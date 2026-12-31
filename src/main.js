@@ -806,12 +806,14 @@ if (soundOn) {
 }
 
 /* ------------------------------ admin (simple) ------------------------------ */
-/* First visit: set a passcode. After that, just unlock. The passcode  */
-/* is kept on this device as a tiny hash; the same passcode can be     */
-/* mirrored in Cloudflare's ADMIN_PASSCODE so moderation updates Neon. */
+/* The passcode is set ONCE and kept server-side in Neon (hashed), so it
+   is the same on every device and browser: a new device just unlocks
+   with it — it can never set a different one. Only in local-only mode
+   (no database connected) does the older per-browser passcode apply. */
 
-const LS_ADMIN_PIN = 'ajar_admin_pin'
-let gateMode = 'setup' // 'setup' | 'unlock' | 'change'
+const LS_ADMIN_PIN = 'ajar_admin_pin' // local-only fallback (no database)
+let gateMode = 'checking' // 'checking' | 'setup' | 'unlock' | 'change'
+let adminServerMode = null // true = Neon-backed global passcode, false = local fallback
 
 function hashPin(pin) {
   let h = 5381
@@ -821,14 +823,36 @@ function hashPin(pin) {
 function storedPinHash() { try { return localStorage.getItem(LS_ADMIN_PIN) || '' } catch { return '' } }
 function isUnlocked() { return sessionStorage.getItem('ajar_admin_unlocked') === '1' }
 
+async function adminAuthApi(body = null) {
+  const ctrl = new AbortController()
+  const timer = setTimeout(() => ctrl.abort(), 8000)
+  try {
+    const res = await fetch('/api/admin/auth', body
+      ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ctrl.signal }
+      : { signal: ctrl.signal })
+    const data = await res.json().catch(() => null)
+    return { res, data }
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 function setGateMode(mode) {
   gateMode = mode
   const title = $('gateTitle'), sub = $('gateSub'), btn = $('gateBtn'), forgot = $('gateForgot')
-  if (mode === 'unlock') {
+  btn.disabled = mode === 'checking'
+  if (mode === 'checking') {
+    title.textContent = 'One moment\u2026'
+    sub.textContent = 'Checking the jar\u2026'
+    btn.textContent = 'Checking\u2026'
+    forgot.classList.add('hidden')
+  } else if (mode === 'unlock') {
     title.textContent = 'Welcome back, keeper'
-    sub.textContent = 'Enter your passcode.'
+    sub.textContent = adminServerMode ? 'Enter the passcode set for this jar.' : 'Enter your passcode.'
     btn.textContent = 'Unlock'
-    forgot.classList.remove('hidden')
+    // "Forgot" only exists in local-only mode; a server passcode is
+    // changed from inside the keeper desk, never reset from the gate.
+    forgot.classList.toggle('hidden', !!adminServerMode)
   } else if (mode === 'change') {
     title.textContent = 'Set a new passcode'
     sub.textContent = 'Pick a new one.'
@@ -836,12 +860,31 @@ function setGateMode(mode) {
     forgot.classList.add('hidden')
   } else {
     title.textContent = 'First time here? Set a passcode'
-    sub.textContent = 'Choose a passcode for next time.'
+    sub.textContent = adminServerMode
+      ? 'This one passcode will unlock the jar on every device.'
+      : 'Choose a passcode for next time.'
     btn.textContent = 'Set passcode & enter'
     forgot.classList.add('hidden')
   }
   $('gateError').textContent = ''
   $('gateInput').value = ''
+}
+
+/* Ask the server whether the one global passcode exists yet. */
+async function refreshGate() {
+  try {
+    const { res, data } = await adminAuthApi()
+    if (res?.ok && data?.mode === 'server') {
+      adminServerMode = true
+      setGateMode(data.configured ? 'unlock' : 'setup')
+      return
+    }
+    throw new Error('no server passcode')
+  } catch {
+    // No database reachable (local preview) — per-browser fallback.
+    adminServerMode = false
+    setGateMode(storedPinHash() ? 'unlock' : 'setup')
+  }
 }
 
 function showAdmin() {
@@ -854,7 +897,8 @@ function showAdmin() {
   } else {
     $('adminMain').classList.add('hidden')
     $('adminGate').classList.remove('hidden')
-    setGateMode(storedPinHash() ? 'unlock' : 'setup')
+    setGateMode('checking')
+    refreshGate()
     setTimeout(() => $('gateInput').focus({ preventScroll: true }), 60)
   }
 }
@@ -866,39 +910,88 @@ function closeAdmin() {
 
 function unlockWith(pin) {
   sessionStorage.setItem('ajar_admin_unlocked', '1')
-  sessionStorage.setItem('ajar_admin_pass', pin) // sent to the API when ADMIN_PASSCODE matches
+  sessionStorage.setItem('ajar_admin_pass', pin) // sent to the moderation API
 }
 
 $('adminBtn').addEventListener('click', showAdmin)
 $('adminClose').addEventListener('click', closeAdmin)
 adminView.addEventListener('click', (e) => { if (e.target === adminView) closeAdmin() })
 
-$('gateForm').addEventListener('submit', (e) => {
+$('gateForm').addEventListener('submit', async (e) => {
   e.preventDefault()
+  if (gateMode === 'checking') return
   const pin = $('gateInput').value.trim()
   const err = $('gateError')
-  if (gateMode === 'unlock') {
-    if (hashPin(pin) === storedPinHash()) {
-      unlockWith(pin)
-      showAdmin()
-      toast('Welcome back, keeper of the jar.')
-    } else {
-      err.textContent = 'That passcode doesn\u2019t match.'
-    }
-    return
-  }
+  const btn = $('gateBtn')
   if (pin.length < 4) {
     err.textContent = 'Make it at least 4 characters \u2014 something you\u2019ll remember.'
     return
   }
-  localStorage.setItem(LS_ADMIN_PIN, hashPin(pin))
-  unlockWith(pin)
-  const wasChange = gateMode === 'change'
-  showAdmin()
-  toast(wasChange ? 'Passcode updated.' : 'Passcode set \u2014 welcome, keeper of the jar.')
+  btn.disabled = true
+  try {
+    if (adminServerMode) {
+      if (gateMode === 'setup') {
+        const { res } = await adminAuthApi({ action: 'setup', passcode: pin })
+        if (res.status === 409) {
+          // Another device set the passcode first — this device just unlocks.
+          setGateMode('unlock')
+          $('gateError').textContent = 'A passcode is already set for this jar \u2014 enter it to unlock.'
+          return
+        }
+        if (!res.ok) throw new Error('setup failed')
+        unlockWith(pin)
+        showAdmin()
+        toast('Passcode set \u2014 it works on every device now. Welcome, keeper of the jar.')
+      } else if (gateMode === 'unlock') {
+        const { res, data } = await adminAuthApi({ action: 'verify', passcode: pin })
+        if (res.ok && data?.ok) {
+          unlockWith(pin)
+          showAdmin()
+          toast('Welcome back, keeper of the jar.')
+        } else {
+          err.textContent = 'That passcode doesn\u2019t match.'
+        }
+      } else if (gateMode === 'change') {
+        const current = sessionStorage.getItem('ajar_admin_pass') || ''
+        const { res, data } = await adminAuthApi({ action: 'change', current, passcode: pin })
+        if (res.ok && data?.ok) {
+          unlockWith(pin)
+          showAdmin()
+          toast('Passcode updated \u2014 use it on every device.')
+        } else {
+          err.textContent = 'Couldn\u2019t update \u2014 your current passcode didn\u2019t match.'
+        }
+      }
+      return
+    }
+
+    /* Local-only fallback (no database): this browser's own passcode. */
+    if (gateMode === 'unlock') {
+      if (hashPin(pin) === storedPinHash()) {
+        unlockWith(pin)
+        showAdmin()
+        toast('Welcome back, keeper of the jar.')
+      } else {
+        err.textContent = 'That passcode doesn\u2019t match.'
+      }
+      return
+    }
+    localStorage.setItem(LS_ADMIN_PIN, hashPin(pin))
+    unlockWith(pin)
+    const wasChange = gateMode === 'change'
+    showAdmin()
+    toast(wasChange ? 'Passcode updated.' : 'Passcode set \u2014 welcome, keeper of the jar.')
+  } catch {
+    err.textContent = adminServerMode
+      ? 'Couldn\u2019t reach the jar \u2014 check your connection and try again.'
+      : 'Something went wrong \u2014 try again.'
+  } finally {
+    btn.disabled = false
+  }
 })
 
 $('gateForgot').addEventListener('click', () => {
+  if (adminServerMode) return // server passcodes are changed from the desk, not reset here
   localStorage.removeItem(LS_ADMIN_PIN)
   sessionStorage.removeItem('ajar_admin_unlocked')
   setGateMode('setup')
