@@ -107,6 +107,8 @@ class WishStore {
     this.listeners = new Set()
     /** 'checking' | 'connected' (Neon via Pages Functions) | 'local' */
     this.dbMode = 'checking'
+    /** Last sync failure detail (HTTP status / server message), for Admin. */
+    this.dbError = ''
   }
 
   _load() {
@@ -242,24 +244,27 @@ class WishStore {
       const { res, data } = await this._fetchJson('/api/wishes')
       if (!res.ok || !Array.isArray(data?.wishes)) {
         this.dbMode = 'local'
+        this.dbError = data?.detail || data?.error || `HTTP ${res.status}`
         return false
       }
       const remote = data.wishes.map(mapRow).filter((w) => w.wish && !isSampleWish(w))
-      if (remote.length) {
-        // Neon is the shared truth; keep only local "web" wishes that
-        // have not reached the database yet (e.g. added offline).
-        const remoteIds = new Set(remote.map((w) => w.id))
-        const pending = this.wishes.filter((w) => w.source === 'web' && !isSampleWish(w) && !remoteIds.has(w.id))
-        this.wishes = [...remote, ...pending]
-          .sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt))
-        this._save()
-        this.emit()
-        for (const p of pending) this.pushToApi(p)
-      }
+      // Neon is the shared truth; keep only local "web" wishes that have
+      // not reached the database yet (e.g. added while it was unreachable)
+      // — even when the database is still empty — and push those up now,
+      // so a wish made on one device appears on every other device.
+      const remoteIds = new Set(remote.map((w) => w.id))
+      const pending = this.wishes.filter((w) => w.source === 'web' && !isSampleWish(w) && !remoteIds.has(w.id))
+      this.wishes = [...remote, ...pending]
+        .sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt))
+      this._save()
       this.dbMode = 'connected'
+      this.dbError = ''
+      this.emit()
+      for (const p of pending) this.pushToApi(p)
       return true
     } catch {
       this.dbMode = 'local'
+      this.dbError = 'could not reach /api/wishes'
       return false
     }
   }
@@ -278,6 +283,7 @@ class WishStore {
         return true
       }
       if (res.status === 503) this.dbMode = 'local' // DATABASE_URL not set yet
+      if (!res.ok) this.dbError = data?.detail || data?.error || `HTTP ${res.status}`
       return false
     } catch {
       return false
